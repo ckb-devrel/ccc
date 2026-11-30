@@ -444,8 +444,9 @@ function mutantFixture(contentType = withMutants("text/plain", ruleIds)) {
     yield* codeCells.filter((cell) => cell.cellOutput.type?.eq(type));
   });
   f.client.findCellsByType = resolve;
+  const liveGroups: ccc.Cell[] = [];
   f.client.getCellLive = vi.fn(async (point: ccc.OutPointLike) =>
-    codeCells.find((cell) => cell.outPoint.eq(point)),
+    [...codeCells, ...liveGroups].find((cell) => cell.outPoint.eq(point)),
   );
   const scriptInfo = profile.spore.scriptInfo;
   const data = {
@@ -499,6 +500,7 @@ function mutantFixture(contentType = withMutants("text/plain", ruleIds)) {
     codeCells,
     resolve,
     historicDeps,
+    liveGroups,
   };
 }
 
@@ -548,7 +550,7 @@ describe("Spore mint with a reviewed Cluster deployment", () => {
         cellOutput: { capacity: 100000000000n, lock },
         outputData: mol.vector(ccc.OutPoint).encode([predecessor.outPoint]),
       });
-      f.historicDeps.push(group);
+      f.liveGroups.push(group);
       const old = depType === "code" ? predecessor : group;
       f.tx.addCellDeps({ outPoint: old.outPoint, depType });
       const before = f.tx.toHex();
@@ -568,7 +570,7 @@ describe("Spore mint with a reviewed Cluster deployment", () => {
     },
   );
 
-  it("preserves a dep group already supplying the approved executable", async () => {
+  it("requires the dep group itself to be live when it supplies the approved executable", async () => {
     const f = reviewedClusterMint(true);
     const live = f.codeCells[1].outPoint;
     const group = ccc.Cell.from({
@@ -578,6 +580,11 @@ describe("Spore mint with a reviewed Cluster deployment", () => {
     });
     f.historicDeps.push(group);
     f.tx.addCellDeps({ outPoint: group.outPoint, depType: "depGroup" });
+    const before = f.tx.toHex();
+    await expect(f.mint()).rejects.toThrow(/Dep group .* is not live/);
+    expect(f.tx.toHex()).toBe(before);
+
+    f.liveGroups.push(group);
     const { tx } = await f.mint();
     expect(tx.cellDeps.some((dep) => dep.outPoint.eq(group.outPoint))).toBe(
       true,

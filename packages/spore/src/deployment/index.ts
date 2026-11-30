@@ -169,13 +169,17 @@ export async function addSporeCodeCellDeps(
       `Stale reviewed code dependency ${point.txHash}:${point.index}. Rebuild the transaction dependencies`,
     );
   };
-  // Resolve existing deps historically so spent predecessors can still be
-  // recognized by their Type ID. A committed dep group cannot be rewritten.
-  const inspect = async (point: ccc.OutPoint) => {
-    const dep = await client.getCell(point);
+  // Read code Cells historically so spent predecessors can still be identified.
+  // A dep group itself must be live for its members to satisfy the transaction.
+  const inspect = async (point: ccc.OutPoint, isDepGroup = false) => {
+    const dep = isDepGroup
+      ? await client.getCellLive(point, true, true)
+      : await client.getCell(point);
     if (!dep) {
       throw new Error(
-        `Cannot inspect dependency ${point.txHash}:${point.index}`,
+        isDepGroup
+          ? `Dep group ${point.txHash}:${point.index} is not live. Rebuild the transaction dependencies`
+          : `Cannot inspect dependency ${point.txHash}:${point.index}`,
       );
     }
     if (
@@ -197,7 +201,7 @@ export async function addSporeCodeCellDeps(
     if (point.eq(reference) && !point.eq(cell.outPoint)) {
       failStale(point);
     }
-    const resolved = await inspect(point);
+    const resolved = await inspect(point, dep.depType === "depGroup");
     if (dep.depType === "depGroup") {
       for (const member of mol
         .vector(ccc.OutPoint)
