@@ -33,6 +33,7 @@ import {
 import type { LumosTransactionSkeletonType } from "./transactionLumos.js";
 
 const MAX_ARRAY_INDEX = 2n ** 32n - 2n;
+const NERVOS_DAO_DEPOSIT_DATA = "0x0000000000000000";
 
 function transactionIndexFrom(index: NumLike): number | undefined {
   try {
@@ -1686,6 +1687,186 @@ export class Transaction extends Entity.Base<TransactionLike, Transaction>() {
           ),
         ),
     );
+  }
+
+  /**
+   * Add header deps if they are not existed
+   *
+   * @param headerDepLikes - The block hashes to add
+   *
+   * @example
+   * ```typescript
+   * tx.addHeaderDeps(header.hash);
+   * ```
+   */
+  addHeaderDeps(...headerDepLikes: HexLike[]): void {
+    headerDepLikes.forEach((headerDepLike) => {
+      const headerDep = hexFrom(headerDepLike);
+      if (this.headerDeps.includes(headerDep)) {
+        return;
+      }
+
+      this.headerDeps.push(headerDep);
+    });
+  }
+
+  /**
+   * Adds a Nervos DAO deposit output, together with the Nervos DAO cell deps.
+   *
+   * The output is a cell with the Nervos DAO type script and 8 zero bytes of data.
+   * Inputs and the fee are left to the usual completion methods.
+   *
+   * See https://github.com/nervosnetwork/rfcs/blob/master/rfcs/0023-dao-deposit-withdraw/0023-dao-deposit-withdraw.md#deposit
+   *
+   * @param client - The client for searching the Nervos DAO script and its cell deps.
+   * @param outputLike - The lock and capacity to deposit. The capacity defaults to the minimum the cell occupies.
+   * @returns The new number of outputs in the transaction.
+   *
+   * @example
+   * ```typescript
+   * const tx = ccc.Transaction.default();
+   * await tx.addNervosDaoDeposit(client, {
+   *   lock,
+   *   capacity: ccc.fixedPointFrom(1000),
+   * });
+   * await tx.completeInputsByCapacity(signer);
+   * await tx.completeFeeBy(signer);
+   * ```
+   */
+  async addNervosDaoDeposit(
+    client: Client,
+    outputLike: Omit<CellOutputLike, "type">,
+  ): Promise<number> {
+    const len = this.addOutput(
+      {
+        ...outputLike,
+        type: await Script.fromKnownScript(client, KnownScript.NervosDao, "0x"),
+      },
+      NERVOS_DAO_DEPOSIT_DATA,
+    );
+    await this.addCellDepsOfKnownScripts(client, KnownScript.NervosDao);
+
+    return len;
+  }
+
+  /**
+   * Adds the first phase of a Nervos DAO withdrawal: consumes a deposited cell and creates its withdrawing cell.
+   *
+   * The Nervos DAO script requires the withdrawing cell to sit at the same index as the deposited cell it replaces,
+   * so this method only appends when the transaction has as many inputs as outputs. Call it before adding other
+   * inputs or outputs. It also adds the deposit block as a header dep and the Nervos DAO cell deps.
+   *
+   * The withdrawing cell keeps the lock and capacity of the deposited cell. It can be claimed with
+   * {@link Transaction.addNervosDaoClaim} once its lock period ends.
+   *
+   * See https://github.com/nervosnetwork/rfcs/blob/master/rfcs/0023-dao-deposit-withdraw/0023-dao-deposit-withdraw.md#withdraw-phase-1
+   *
+   * @param client - The client for searching the Nervos DAO script, its cell deps and the deposit header.
+   * @param cellLike - The deposited Nervos DAO cell.
+   * @returns The new number of inputs in the transaction, which is also its new number of outputs.
+   * @throws If the cell is not a deposited Nervos DAO cell, or the transaction's inputs and outputs are not aligned.
+   *
+   * @example
+   * ```typescript
+   * const tx = ccc.Transaction.default();
+   * await tx.addNervosDaoWithdraw(client, depositedCell);
+   * await tx.completeFeeBy(signer);
+   * ```
+   */
+  async addNervosDaoWithdraw(
+    client: Client,
+    cellLike: CellLike,
+  ): Promise<number> {
+    const cell = Cell.from(cellLike);
+    if (!(await cell.isNervosDao(client, "deposited"))) {
+      throw new Error(
+        `Cell ${cell.outPoint.txHash}:${cell.outPoint.index.toString()} is not a deposited Nervos DAO cell`,
+      );
+    }
+    if (this.inputs.length !== this.outputs.length) {
+      throw new Error(
+        `Nervos DAO requires a withdrawing cell at the same index as its deposited cell, but the transaction has ${this.inputs.length} inputs and ${this.outputs.length} outputs. Add Nervos DAO withdrawals before other inputs and outputs`,
+      );
+    }
+
+    const { depositHeader } = await cell.getNervosDaoInfo(client);
+    if (!depositHeader) {
+      throw new Error(
+        `Unable to get header of a Nervos DAO deposited cell ${cell.outPoint.txHash}:${cell.outPoint.index.toString()}`,
+      );
+    }
+
+    this.addHeaderDeps(depositHeader.hash);
+    const len = this.addInput(cell);
+    this.addOutput(
+      cell.cellOutput.clone(),
+      numToBytes(depositHeader.number, 8),
+    );
+    await this.addCellDepsOfKnownScripts(client, KnownScript.NervosDao);
+
+    return len;
+  }
+
+  /**
+   * Adds the second phase of a Nervos DAO withdrawal: consumes a withdrawing cell to claim the deposit and its compensation.
+   *
+   * It fills in everything the Nervos DAO script checks on the input:
+   * - The deposit and withdraw blocks as header deps.
+   * - The position of the deposit block in the header deps as the `inputType` of the input's witness.
+   * - The earliest claimable epoch as the input's `since`, see {@link calcDaoClaimEpoch}.
+   *
+   * It also adds the Nervos DAO cell deps. Outputs are left to the caller: the compensation counts as input capacity,
+   * so the usual fee completion methods return it with the change. The transaction is only accepted once the chain
+   * reaches the claimable epoch.
+   *
+   * See https://github.com/nervosnetwork/rfcs/blob/master/rfcs/0023-dao-deposit-withdraw/0023-dao-deposit-withdraw.md#withdraw-phase-2
+   *
+   * @param client - The client for searching the Nervos DAO script, its cell deps and the deposit and withdraw headers.
+   * @param cellLike - The withdrawing Nervos DAO cell.
+   * @returns The new number of inputs in the transaction.
+   * @throws If the cell is not a withdrawing Nervos DAO cell.
+   *
+   * @example
+   * ```typescript
+   * const tx = ccc.Transaction.default();
+   * await tx.addNervosDaoClaim(client, withdrawingCell);
+   * await tx.completeFeeBy(signer);
+   * ```
+   */
+  async addNervosDaoClaim(client: Client, cellLike: CellLike): Promise<number> {
+    const cell = Cell.from(cellLike);
+    if (!(await cell.isNervosDao(client, "withdrew"))) {
+      throw new Error(
+        `Cell ${cell.outPoint.txHash}:${cell.outPoint.index.toString()} is not a withdrawing Nervos DAO cell`,
+      );
+    }
+
+    const { depositHeader, withdrawHeader } =
+      await cell.getNervosDaoInfo(client);
+    if (!depositHeader || !withdrawHeader) {
+      throw new Error(
+        `Unable to get headers of a Nervos DAO withdrew cell ${cell.outPoint.txHash}:${cell.outPoint.index.toString()}`,
+      );
+    }
+
+    this.addHeaderDeps(depositHeader.hash, withdrawHeader.hash);
+    const len = this.addInput({
+      previousOutput: cell.outPoint,
+      since: {
+        relative: "absolute",
+        metric: "epoch",
+        value: calcDaoClaimEpoch(depositHeader, withdrawHeader).toNum(),
+      },
+      cellOutput: cell.cellOutput,
+      outputData: cell.outputData,
+    });
+
+    this.setWitnessArgs(len - 1, {
+      inputType: numToBytes(this.headerDeps.indexOf(depositHeader.hash), 8),
+    });
+    await this.addCellDepsOfKnownScripts(client, KnownScript.NervosDao);
+
+    return len;
   }
 
   /**
