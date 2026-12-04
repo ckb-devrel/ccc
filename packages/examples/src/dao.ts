@@ -42,6 +42,12 @@ for await (const cell of signer.findCells({
   scriptLenRange: [33, 34],
   outputDataLenRange: [8, 9],
 })) {
+  // Skip unconfirmed cells: they have no block header yet
+  const committed = await signer.client.getCellWithHeader(cell.outPoint);
+  if (!committed?.header) {
+    continue;
+  }
+
   const isDeposited = await cell.isNervosDao(signer.client, "deposited");
 
   console.log(

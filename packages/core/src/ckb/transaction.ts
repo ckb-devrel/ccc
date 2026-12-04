@@ -8,7 +8,11 @@ import {
 } from "../client/clientTypes.js";
 import { KnownScript } from "../client/knownScript.js";
 import { Codec, Entity, codec } from "../codec/index.js";
-import { Zero, fixedPointFrom } from "../fixedPoint/index.js";
+import {
+  Zero,
+  fixedPointFrom,
+  fixedPointToString,
+} from "../fixedPoint/index.js";
 import { Hasher, HasherCkb, hashCkb } from "../hasher/index.js";
 import { Hex, HexLike, hexFrom } from "../hex/index.js";
 import { mol } from "../molecule/index.js";
@@ -34,6 +38,37 @@ import type { LumosTransactionSkeletonType } from "./transactionLumos.js";
 
 const MAX_ARRAY_INDEX = 2n ** 32n - 2n;
 const NERVOS_DAO_DEPOSIT_DATA = "0x0000000000000000";
+const NERVOS_DAO_DATA_LEN = 8;
+
+function assertNervosDaoCellData(cell: Cell): void {
+  if (bytesFrom(cell.outputData).length !== NERVOS_DAO_DATA_LEN) {
+    throw new Error(
+      `Cell ${cell.outPoint.txHash}:${cell.outPoint.index.toString()} does not have the expected 8 bytes of Nervos DAO cell data. Load the cell, including its output data, before withdrawing or claiming`,
+    );
+  }
+}
+
+async function assertNervosDaoPhase(
+  cell: Cell,
+  client: Client,
+  phase: "deposited" | "withdrew",
+): Promise<void> {
+  const label =
+    phase === "deposited"
+      ? "deposited Nervos DAO cell"
+      : "withdrawing Nervos DAO cell";
+  if (!(await cell.isNervosDao(client))) {
+    throw new Error(
+      `Cell ${cell.outPoint.txHash}:${cell.outPoint.index.toString()} is not a ${label}`,
+    );
+  }
+  assertNervosDaoCellData(cell);
+  if (!(await cell.isNervosDao(client, phase))) {
+    throw new Error(
+      `Cell ${cell.outPoint.txHash}:${cell.outPoint.index.toString()} is not a ${label}`,
+    );
+  }
+}
 
 function transactionIndexFrom(index: NumLike): number | undefined {
   try {
@@ -1721,6 +1756,7 @@ export class Transaction extends Entity.Base<TransactionLike, Transaction>() {
    * @param client - The client for searching the Nervos DAO script and its cell deps.
    * @param outputLike - The lock and capacity to deposit. The capacity defaults to the minimum the cell occupies.
    * @returns The new number of outputs in the transaction.
+   * @throws If an explicit nonzero capacity is below the occupied minimum of the deposit cell.
    *
    * @example
    * ```typescript
@@ -1737,13 +1773,26 @@ export class Transaction extends Entity.Base<TransactionLike, Transaction>() {
     client: Client,
     outputLike: Omit<CellOutputLike, "type">,
   ): Promise<number> {
-    const len = this.addOutput(
+    const output = CellOutput.from(
       {
         ...outputLike,
         type: await Script.fromKnownScript(client, KnownScript.NervosDao, "0x"),
       },
       NERVOS_DAO_DEPOSIT_DATA,
     );
+    const requestedCapacity =
+      outputLike.capacity != null ? numFrom(outputLike.capacity) : undefined;
+    if (
+      requestedCapacity != null &&
+      requestedCapacity !== 0n &&
+      requestedCapacity < output.capacity
+    ) {
+      throw new Error(
+        `Nervos DAO deposit capacity ${fixedPointToString(requestedCapacity)} CKB is below the occupied minimum ${fixedPointToString(output.capacity)} CKB`,
+      );
+    }
+
+    const len = this.addOutput(output, NERVOS_DAO_DEPOSIT_DATA);
     await this.addCellDepsOfKnownScripts(client, KnownScript.NervosDao);
 
     return len;
@@ -1764,7 +1813,7 @@ export class Transaction extends Entity.Base<TransactionLike, Transaction>() {
    * @param client - The client for searching the Nervos DAO script, its cell deps and the deposit header.
    * @param cellLike - The deposited Nervos DAO cell.
    * @returns The new number of inputs in the transaction, which is also its new number of outputs.
-   * @throws If the cell is not a deposited Nervos DAO cell, or the transaction's inputs and outputs are not aligned.
+   * @throws If the cell is not a deposited Nervos DAO cell, its data is missing or is not 8 bytes, or the transaction's inputs and outputs are not aligned.
    *
    * @example
    * ```typescript
@@ -1778,11 +1827,7 @@ export class Transaction extends Entity.Base<TransactionLike, Transaction>() {
     cellLike: CellLike,
   ): Promise<number> {
     const cell = Cell.from(cellLike);
-    if (!(await cell.isNervosDao(client, "deposited"))) {
-      throw new Error(
-        `Cell ${cell.outPoint.txHash}:${cell.outPoint.index.toString()} is not a deposited Nervos DAO cell`,
-      );
-    }
+    await assertNervosDaoPhase(cell, client, "deposited");
     if (this.inputs.length !== this.outputs.length) {
       throw new Error(
         `Nervos DAO requires a withdrawing cell at the same index as its deposited cell, but the transaction has ${this.inputs.length} inputs and ${this.outputs.length} outputs. Add Nervos DAO withdrawals before other inputs and outputs`,
@@ -1824,7 +1869,7 @@ export class Transaction extends Entity.Base<TransactionLike, Transaction>() {
    * @param client - The client for searching the Nervos DAO script, its cell deps and the deposit and withdraw headers.
    * @param cellLike - The withdrawing Nervos DAO cell.
    * @returns The new number of inputs in the transaction.
-   * @throws If the cell is not a withdrawing Nervos DAO cell.
+   * @throws If the cell is not a withdrawing Nervos DAO cell, or its data is missing or is not 8 bytes.
    *
    * @example
    * ```typescript
@@ -1835,11 +1880,7 @@ export class Transaction extends Entity.Base<TransactionLike, Transaction>() {
    */
   async addNervosDaoClaim(client: Client, cellLike: CellLike): Promise<number> {
     const cell = Cell.from(cellLike);
-    if (!(await cell.isNervosDao(client, "withdrew"))) {
-      throw new Error(
-        `Cell ${cell.outPoint.txHash}:${cell.outPoint.index.toString()} is not a withdrawing Nervos DAO cell`,
-      );
-    }
+    await assertNervosDaoPhase(cell, client, "withdrew");
 
     const { depositHeader, withdrawHeader } =
       await cell.getNervosDaoInfo(client);

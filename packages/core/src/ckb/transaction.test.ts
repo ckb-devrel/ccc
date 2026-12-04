@@ -290,6 +290,31 @@ describe("Transaction", () => {
         ]);
         expect(tx.cellDeps).toEqual(daoCellDeps);
       });
+
+      it("treats a zero capacity as the occupied minimum", async () => {
+        const tx = ccc.Transaction.default();
+
+        const len = await tx.addNervosDaoDeposit(client, {
+          lock,
+          capacity: 0n,
+        });
+
+        expect(len).toBe(1);
+        expect(tx.outputs[0].capacity).toBe(ccc.fixedPointFrom(102));
+        expect(tx.cellDeps).toEqual(daoCellDeps);
+      });
+
+      it("rejects an explicit capacity below the occupied minimum", async () => {
+        const tx = ccc.Transaction.default();
+
+        await expect(
+          tx.addNervosDaoDeposit(client, {
+            lock,
+            capacity: ccc.fixedPointFrom(50),
+          }),
+        ).rejects.toThrow(/occupied minimum/);
+        expect(tx.eq(ccc.Transaction.default())).toBe(true);
+      });
     });
 
     describe("addNervosDaoWithdraw", () => {
@@ -376,6 +401,19 @@ describe("Transaction", () => {
         );
         expect(tx.eq(ccc.Transaction.default())).toBe(true);
       });
+
+      it("rejects a withdrawing cell whose eight data bytes were not loaded", async () => {
+        const tx = ccc.Transaction.default();
+        const incomplete = {
+          outPoint: withdrawing[0].outPoint,
+          cellOutput: withdrawing[0].cellOutput,
+        };
+
+        await expect(
+          tx.addNervosDaoWithdraw(client, incomplete),
+        ).rejects.toThrow(/expected 8 bytes of Nervos DAO cell data/);
+        expect(tx.eq(ccc.Transaction.default())).toBe(true);
+      });
     });
 
     describe("addNervosDaoClaim", () => {
@@ -459,6 +497,19 @@ describe("Transaction", () => {
         await expect(
           tx.addNervosDaoClaim(client, deposited[0]),
         ).rejects.toThrow(/not a withdrawing Nervos DAO cell/);
+        expect(tx.eq(ccc.Transaction.default())).toBe(true);
+      });
+
+      it("rejects a withdrawing cell whose eight data bytes were not loaded", async () => {
+        const tx = ccc.Transaction.default();
+        const incomplete = {
+          outPoint: withdrawing[0].outPoint,
+          cellOutput: withdrawing[0].cellOutput,
+        };
+
+        await expect(tx.addNervosDaoClaim(client, incomplete)).rejects.toThrow(
+          /expected 8 bytes of Nervos DAO cell data/,
+        );
         expect(tx.eq(ccc.Transaction.default())).toBe(true);
       });
     });
