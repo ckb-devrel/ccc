@@ -1,4 +1,3 @@
-import { abortSignalToPromise } from "../utils/abortSignal.js";
 import { OwnerAggregated } from "../utils/owner/aggregated.js";
 import { Owner } from "../utils/owner/owner.js";
 import { jsonRpcTransportFromUri } from "./transports/factory.js";
@@ -190,40 +189,46 @@ export class RequestorJsonRpc {
     payload: JsonRpcPayload,
     options?: JsonRpcTransportRequestOptions,
   ): Promise<unknown> {
-    if (
-      this.maxConcurrent !== undefined &&
-      this.concurrent >= this.maxConcurrent
-    ) {
-      options?.signal?.throwIfAborted();
-      let resolvePending: (() => void) | undefined;
-      const pending = new Promise<void>((resolve) => {
-        resolvePending = resolve;
-        this.pending.push(resolve);
+    const signal = options?.signal;
+    const queued =
+      this.maxConcurrent !== undefined && this.concurrent >= this.maxConcurrent;
+
+    if (queued) {
+      signal?.throwIfAborted();
+      await new Promise<void>((resolve, reject) => {
+        const takeSlot = () => {
+          signal?.removeEventListener("abort", onAbort);
+          resolve();
+        };
+        const onAbort = () => {
+          const index = this.pending.indexOf(takeSlot);
+          if (index !== -1) {
+            this.pending.splice(index, 1);
+          }
+          reject(signal?.reason);
+        };
+        this.pending.push(takeSlot);
+        signal?.addEventListener("abort", onAbort, { once: true });
       });
-      try {
-        await (options?.signal
-          ? Promise.race([pending, abortSignalToPromise(options.signal)])
-          : pending);
-      } catch (cause) {
-        const index = resolvePending
-          ? this.pending.indexOf(resolvePending)
-          : -1;
-        if (index !== -1) {
-          this.pending.splice(index, 1);
-        } else {
-          this.pending.shift()?.();
-        }
-        throw cause;
-      }
+    } else {
+      this.concurrent += 1;
     }
 
     const res: JsonRpcResponse = await (async () => {
-      this.concurrent += 1;
       try {
+        if (queued) {
+          // A waiter may be cancelled after receiving the slot, but before resuming.
+          signal?.throwIfAborted();
+        }
         return await this.transport.request(payload, options);
       } finally {
-        this.concurrent -= 1;
-        this.pending.shift()?.();
+        const next = this.pending.shift();
+        if (next) {
+          // Transfer the occupied slot before any new request can take it.
+          next();
+        } else {
+          this.concurrent -= 1;
+        }
       }
     })();
 

@@ -38,13 +38,63 @@ describe("RequestorJsonRpc", () => {
       transport,
     });
 
+    const controller = new AbortController();
+    const addAbortListener = vi.spyOn(controller.signal, "addEventListener");
+    const removeAbortListener = vi.spyOn(
+      controller.signal,
+      "removeEventListener",
+    );
     const first = requestor.requestPayload(requestor.buildPayload("test", []));
-    const second = requestor.requestPayload(requestor.buildPayload("test", []));
+    const second = requestor.requestPayload(
+      requestor.buildPayload("test", []),
+      { signal: controller.signal },
+    );
 
     expect(active).toBe(1);
+    expect(addAbortListener).toHaveBeenCalledExactlyOnceWith(
+      "abort",
+      expect.any(Function),
+      { once: true },
+    );
     releaseFirst?.();
     await expect(Promise.all([first, second])).resolves.toEqual([0, 1]);
     expect(maxActive).toBe(1);
+    expect(removeAbortListener).toHaveBeenCalledExactlyOnceWith(
+      "abort",
+      addAbortListener.mock.calls[0][1],
+    );
+  });
+
+  it("reserves a released slot for the next waiter", async () => {
+    let resolveFirst: (response: JsonRpcResponse) => void = () => {};
+    const firstPending = new Promise<JsonRpcResponse>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const calls: JsonRpcPayload["id"][] = [];
+    const transport: JsonRpcTransport = {
+      request(payload) {
+        calls.push(payload.id);
+        return payload.id === 0
+          ? firstPending
+          : Promise.resolve(response(payload, payload.id));
+      },
+    };
+    const requestor = RequestorJsonRpc.new({ maxConcurrent: 1, transport });
+    const firstPayload = requestor.buildPayload("test", []);
+    const first = requestor.requestPayload(firstPayload);
+    const second = requestor.requestPayload(requestor.buildPayload("test", []));
+
+    resolveFirst(response(firstPayload, firstPayload.id));
+    // Submit after the release microtask, before the selected waiter resumes.
+    const third = new Promise((resolve) => {
+      queueMicrotask(() => {
+        resolve(requestor.requestPayload(requestor.buildPayload("test", [])));
+      });
+    });
+    await expect(Promise.all([first, second, third])).resolves.toEqual([
+      0, 1, 2,
+    ]);
+    expect(calls).toEqual([0, 1, 2]);
   });
 
   it("advances the queue after a transport error", async () => {
@@ -174,7 +224,8 @@ describe("RequestorJsonRpc", () => {
     const secondRejected = expect(second).rejects.toBe(reason);
 
     resolveFirst(response(firstPayload, firstPayload.id));
-    controller.abort(reason);
+    // Abort after the release microtask hands off the slot, before transport.
+    queueMicrotask(() => controller.abort(reason));
 
     await secondRejected;
     await vi.waitFor(() => expect(calls.map(({ id }) => id)).toEqual([0, 2]));
