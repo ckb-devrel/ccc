@@ -3,8 +3,9 @@ import { bytesFrom } from "../../bytes/index.js";
 import { Script, Transaction, TransactionLike } from "../../ckb/index.js";
 import { CellDepInfo, Client, KnownScript } from "../../client/index.js";
 import { hashCkbShort } from "../../hasher/index.js";
-import { Hex, HexLike, hexFrom } from "../../hex/index.js";
+import { Hex, hexFrom, HexLike } from "../../hex/index.js";
 import { Signer, SignerSignType, SignerType } from "../signer/index.js";
+import { matchesSignerAcpLock } from "./acpLock.js";
 import { SECP256K1_SIGNATURE_LENGTH } from "./secp256k1Signing.js";
 
 /**
@@ -59,20 +60,25 @@ export class SignerCkbPublicKey extends Signer {
   async getAddressObjs(): Promise<Address[]> {
     const secp256k1 = await this.getAddressObjSecp256k1();
 
+    const acp = await Script.fromKnownScript(
+      this.client,
+      KnownScript.AnyoneCanPay,
+      secp256k1.script.args,
+    );
+
     const addresses: Address[] = [];
     let count = 0;
     for await (const cell of this.client.findCells({
-      script: await Script.fromKnownScript(
-        this.client,
-        KnownScript.AnyoneCanPay,
-        secp256k1.script.args,
-      ),
+      script: acp,
       scriptType: "lock",
       scriptSearchMode: "prefix",
       withData: false,
     })) {
       if (count >= 10) {
         break;
+      }
+      if (!matchesSignerAcpLock(cell.cellOutput.lock, acp)) {
+        continue;
       }
       count += 1;
 
@@ -120,11 +126,7 @@ export class SignerCkbPublicKey extends Signer {
             await this.client.getKnownScript(KnownScript.Secp256k1Blake160)
           ).cellDeps,
         });
-      } else if (
-        lock.codeHash === acp.codeHash &&
-        lock.hashType === acp.hashType &&
-        lock.args.startsWith(acp.args)
-      ) {
+      } else if (matchesSignerAcpLock(lock, acp)) {
         scripts.push({
           script: lock,
           cellDeps: (await this.client.getKnownScript(KnownScript.AnyoneCanPay))
