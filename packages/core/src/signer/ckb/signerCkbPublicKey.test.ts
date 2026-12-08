@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { Cell, Script, Transaction } from "../../ckb/index.js";
-import { ClientPublicTestnet, KnownScript } from "../../client/index.js";
+import {
+  ClientIndexerSearchKey,
+  ClientPublicTestnet,
+  KnownScript,
+} from "../../client/index.js";
 import { SignerCkbPrivateKey } from "./signerCkbPrivateKey.js";
 
 const txHash = `0x${"11".repeat(32)}`;
@@ -41,21 +45,58 @@ describe("SignerCkbPublicKey ACP locks", () => {
   it("filters search results before the discovery limit and retains supported variants", async () => {
     const { client, signer, acp, secp, variants, otherOwner } = await setup();
     const locks = [...Array<Script>(11).fill(otherOwner), ...variants];
-    const findCells = vi
-      .spyOn(client, "findCells")
-      .mockImplementation(async function* () {
-        yield* locks.map(cell);
-      });
+    const page = vi
+      .spyOn(client, "findCellsPaged")
+      .mockResolvedValue({ cells: locks.map(cell), lastCursor: "0x" });
 
     expect((await signer.getAddressObjs()).map(({ script }) => script)).toEqual(
       [secp, ...variants],
     );
-    expect(findCells).toHaveBeenCalledWith({
-      script: acp,
-      scriptType: "lock",
-      scriptSearchMode: "prefix",
-      withData: false,
+    expect(page).toHaveBeenCalledExactlyOnceWith(
+      ClientIndexerSearchKey.from({
+        script: acp,
+        scriptType: "lock",
+        scriptSearchMode: "prefix",
+        withData: false,
+      }),
+      "asc",
+      100,
+    );
+  });
+
+  it("does not fetch another page beyond the ACP discovery budget", async () => {
+    const { client, signer, secp, otherOwner, acp } = await setup();
+    const page = vi
+      .spyOn(client, "findCellsPaged")
+      .mockResolvedValueOnce({
+        cells: Array<Script>(100).fill(otherOwner).map(cell),
+        lastCursor: "0x01",
+      })
+      .mockResolvedValueOnce({ cells: [cell(acp, 100)], lastCursor: "0x02" });
+
+    expect((await signer.getAddressObjs()).map(({ script }) => script)).toEqual(
+      [secp],
+    );
+    expect(page).toHaveBeenCalledTimes(1);
+  });
+
+  it("charges cache results against the same budget as RPC results", async () => {
+    const { client, signer, secp, acp } = await setup();
+    vi.spyOn(client.cache, "findCells").mockImplementation(async function* () {
+      yield cell(acp, 0);
     });
+    const page = vi
+      .spyOn(client, "findCellsPaged")
+      .mockResolvedValue({ cells: [cell(acp, 0)], lastCursor: "0x" });
+
+    expect((await signer.getAddressObjs()).map(({ script }) => script)).toEqual(
+      [secp, acp],
+    );
+    expect(page).toHaveBeenCalledExactlyOnceWith(
+      expect.any(ClientIndexerSearchKey),
+      "asc",
+      99,
+    );
   });
 
   it("classifies supported ACP variants and ignores unrelated locks", async () => {
