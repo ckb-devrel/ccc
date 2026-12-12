@@ -42,9 +42,9 @@ async function setup() {
 }
 
 describe("SignerCkbPublicKey ACP locks", () => {
-  it("filters search results before the discovery limit and retains supported variants", async () => {
+  it("filters candidates within the scan budget and retains supported variants", async () => {
     const { client, signer, acp, secp, variants, otherOwner } = await setup();
-    const locks = [...Array<Script>(11).fill(otherOwner), ...variants];
+    const locks = [...Array<Script>(7).fill(otherOwner), ...variants];
     const page = vi
       .spyOn(client, "findCellsPaged")
       .mockResolvedValue({ cells: locks.map(cell), lastCursor: "0x" });
@@ -60,7 +60,7 @@ describe("SignerCkbPublicKey ACP locks", () => {
         withData: false,
       }),
       "asc",
-      100,
+      10,
     );
   });
 
@@ -69,10 +69,10 @@ describe("SignerCkbPublicKey ACP locks", () => {
     const page = vi
       .spyOn(client, "findCellsPaged")
       .mockResolvedValueOnce({
-        cells: Array<Script>(100).fill(otherOwner).map(cell),
+        cells: Array<Script>(10).fill(otherOwner).map(cell),
         lastCursor: "0x01",
       })
-      .mockResolvedValueOnce({ cells: [cell(acp, 100)], lastCursor: "0x02" });
+      .mockResolvedValueOnce({ cells: [cell(acp, 10)], lastCursor: "0x02" });
 
     expect((await signer.getAddressObjs()).map(({ script }) => script)).toEqual(
       [secp],
@@ -95,7 +95,7 @@ describe("SignerCkbPublicKey ACP locks", () => {
     expect(page).toHaveBeenCalledExactlyOnceWith(
       expect.any(ClientIndexerSearchKey),
       "asc",
-      99,
+      9,
     );
   });
 
