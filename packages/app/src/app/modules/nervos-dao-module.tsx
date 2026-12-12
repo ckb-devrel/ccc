@@ -33,33 +33,14 @@ function isDaoDeposit(cell: ccc.Cell) {
   return cell.outputData === "0x0000000000000000";
 }
 
-function addHeaderDeps(tx: ccc.Transaction, ...hashes: ccc.Hex[]) {
-  hashes.forEach((hash) => {
-    if (!tx.headerDeps.includes(hash)) {
-      tx.headerDeps.push(hash);
-    }
-  });
-}
-
 async function addDaoDeposit(
   signer: ccc.Signer,
   tx: ccc.Transaction,
   amount?: string,
 ) {
   const { script: lock } = await signer.getRecommendedAddressObj();
-  const outputIndex = tx.outputs.length;
-  tx.addOutput(
-    {
-      lock,
-      type: await ccc.Script.fromKnownScript(
-        signer.client,
-        ccc.KnownScript.NervosDao,
-        "0x",
-      ),
-    },
-    "00".repeat(8),
-  );
-  await tx.addCellDepsOfKnownScripts(signer.client, ccc.KnownScript.NervosDao);
+  const outputIndex =
+    (await tx.addNervosDaoDeposit(signer.client, { lock })) - 1;
   if (amount !== undefined) {
     if (tx.outputs[outputIndex].capacity > ccc.fixedPointFrom(amount)) {
       throw new DaoDepositTooSmallError(tx.outputs[outputIndex].capacity);
@@ -92,42 +73,11 @@ async function buildDaoAction(
   tx: ccc.Transaction,
   dao: ccc.Cell,
 ) {
-  const { depositHeader, withdrawHeader } = await dao.getNervosDaoInfo(
-    signer.client,
-  );
-  if (!depositHeader) {
-    throw new Error("DAO deposit header not found");
-  }
   if (isDaoDeposit(dao)) {
-    addHeaderDeps(tx, depositHeader.hash);
-    tx.addInput(dao);
-    tx.addOutput(dao.cellOutput, ccc.numLeToBytes(depositHeader.number, 8));
-    await tx.addCellDepsOfKnownScripts(
-      signer.client,
-      ccc.KnownScript.NervosDao,
-    );
-    return tx;
+    await tx.addNervosDaoWithdraw(signer.client, dao);
+  } else {
+    await tx.addNervosDaoClaim(signer.client, dao);
   }
-
-  if (!withdrawHeader) {
-    throw new Error("DAO withdraw header not found");
-  }
-  addHeaderDeps(tx, withdrawHeader.hash, depositHeader.hash);
-  const inputIndex =
-    tx.addInput({
-      previousOutput: dao.outPoint,
-      since: {
-        relative: "absolute",
-        metric: "epoch",
-        value: ccc
-          .calcDaoClaimEpoch(depositHeader, withdrawHeader)
-          .toPackedHex(),
-      },
-      cellOutput: dao.cellOutput,
-      outputData: dao.outputData,
-    }) - 1;
-  tx.setWitnessArgs(inputIndex, { inputType: ccc.numLeToBytes(1, 8) });
-  await tx.addCellDepsOfKnownScripts(signer.client, ccc.KnownScript.NervosDao);
   return tx;
 }
 
