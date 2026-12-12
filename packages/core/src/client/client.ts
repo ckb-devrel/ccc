@@ -27,6 +27,7 @@ import {
   ClientFindTransactionsGroupedResponse,
   ClientFindTransactionsResponse,
   ClientIndexerSearchKey,
+  ClientIndexerSearchKeyFilter,
   ClientIndexerSearchKeyLike,
   ClientIndexerSearchKeyTransactionLike,
   ClientTransactionResponse,
@@ -576,7 +577,7 @@ export abstract class Client {
    * Find cells by lock script, optionally filtered by type script.
    *
    * @param lock - The lock script to search by.
-   * @param type - Optional type script filter.
+   * @param type - Optional exact type script filter.
    * @param withData - Whether to include cell data (default: true).
    * @param order - Sort order by block number ("asc" or "desc").
    * @param limit - Page size for each RPC call (default: 10).
@@ -617,9 +618,9 @@ export abstract class Client {
         script: lock,
         scriptType: "lock",
         scriptSearchMode: "exact",
-        filter: {
-          script: type,
-        },
+        filter: type
+          ? ClientIndexerSearchKeyFilter.exactScript(type)
+          : undefined,
         withData,
       },
       order,

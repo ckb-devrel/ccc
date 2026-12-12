@@ -142,6 +142,8 @@ findCellsByType(
 ): AsyncGenerator<Cell>;
 ```
 
+When given a `type`, `findCellsByLock` matches the full type script exactly. To keep the lock exact but search by a type prefix, call `findCells({ script: lock, scriptType: "lock", scriptSearchMode: "exact", filter: { script: typePrefix } })`.
+
 ### Transactions search
 
 ```typescript

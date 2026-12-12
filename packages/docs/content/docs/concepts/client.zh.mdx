@@ -142,6 +142,8 @@ findCellsByType(
 ): AsyncGenerator<Cell>;
 ```
 
+传入 `type` 时，`findCellsByLock` 精确匹配完整 type 脚本。若要在精确匹配 lock 的同时按 type 前缀搜索，请调用 `findCells({ script: lock, scriptType: "lock", scriptSearchMode: "exact", filter: { script: typePrefix } })`。
+
 ### 交易查询
 
 ```typescript
