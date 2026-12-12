@@ -1,5 +1,14 @@
 # @ckb-ccc/connector
 
+## 2.4.2
+
+### Patch Changes
+
+- [#669](https://github.com/ckb-devrel/ccc/pull/669) [`77f760a`](https://github.com/ckb-devrel/ccc/commit/77f760a429d0bb7db24e326ad3d805b6c7b161e1) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - Keep the Connector's WebRTC transport compatible with the refreshed libp2p dependency graph.
+- Updated dependencies []:
+  - @ckb-ccc/libp2p@0.3.5
+  - @ckb-ccc/ccc@1.3.9
+
 ## 2.4.1
 
 ### Patch Changes
