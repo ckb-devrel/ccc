@@ -1,5 +1,21 @@
 # @ckb-ccc/core
 
+## 1.25.0
+
+### Minor Changes
+
+- [#656](https://github.com/ckb-devrel/ccc/pull/656) [`1d180e7`](https://github.com/ckb-devrel/ccc/commit/1d180e7af7fc28c954a11a5394c5f55b41724aa5) Thanks [@dqv12908](https://github.com/dqv12908)! - feat(core): add `Transaction.addNervosDaoDeposit`, `addNervosDaoWithdraw` and `addNervosDaoClaim` to build each phase of a Nervos DAO deposit, and `Transaction.addHeaderDeps` to add header deps without duplicates
+
+### Patch Changes
+
+- [#662](https://github.com/ckb-devrel/ccc/pull/662) [`f4cd47f`](https://github.com/ckb-devrel/ccc/commit/f4cd47fa3545dfef90071bbb1c4cff9b88a29de7) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - fix(core)!: match secondary scripts exactly by default
+  
+  BREAKING CHANGE: `findCellsByLock` now matches the complete secondary type script. `findSpores` and `findSporeClusters` likewise match the complete owner lock. If you intentionally pass a partial script, use low-level `findCells` with a prefix filter instead. JoyID's CoTA lookup now explicitly retains its prefix behavior.
+
+- [#658](https://github.com/ckb-devrel/ccc/pull/658) [`b5fef6d`](https://github.com/ckb-devrel/ccc/commit/b5fef6d5410cd922e1ac22ea42551fa4360b3a72) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - Clean up abort listeners when JSON-RPC requests leave the concurrency queue and hand released slots directly to the next waiting request.
+
+- [#660](https://github.com/ckb-devrel/ccc/pull/660) [`01a609c`](https://github.com/ckb-devrel/ccc/commit/01a609c52a9791d653d53acca2f90eccec215772) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - Validate Anyone-Can-Pay lock arguments consistently during CKB signer address discovery and transaction preparation.
+
 ## 1.24.0
 
 ### Minor Changes

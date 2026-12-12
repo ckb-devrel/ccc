@@ -1,5 +1,14 @@
 # @ckb-ccc/okx
 
+## 1.2.9
+
+### Patch Changes
+
+- Updated dependencies [[`f4cd47f`](https://github.com/ckb-devrel/ccc/commit/f4cd47fa3545dfef90071bbb1c4cff9b88a29de7), [`b5fef6d`](https://github.com/ckb-devrel/ccc/commit/b5fef6d5410cd922e1ac22ea42551fa4360b3a72), [`1d180e7`](https://github.com/ckb-devrel/ccc/commit/1d180e7af7fc28c954a11a5394c5f55b41724aa5), [`01a609c`](https://github.com/ckb-devrel/ccc/commit/01a609c52a9791d653d53acca2f90eccec215772)]:
+  - @ckb-ccc/core@1.25.0
+  - @ckb-ccc/nip07@1.1.18
+  - @ckb-ccc/uni-sat@1.2.9
+
 ## 1.2.8
 
 ### Patch Changes
