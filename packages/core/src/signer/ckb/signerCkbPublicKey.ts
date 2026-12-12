@@ -13,7 +13,8 @@ import { Signer, SignerSignType, SignerType } from "../signer/index.js";
 import { matchesSignerAcpLock } from "./acpLock.js";
 import { SECP256K1_SIGNATURE_LENGTH } from "./secp256k1Signing.js";
 
-const ACP_SCAN_LIMIT = 10;
+const ACP_MATCH_LIMIT = 10;
+const ACP_SCAN_LIMIT = 100;
 
 /**
  * @public
@@ -84,11 +85,13 @@ export class SignerCkbPublicKey extends Signer {
       withData: false,
     });
     const addresses: Address[] = [];
+    let matched = 0;
     let remaining = ACP_SCAN_LIMIT;
     const add = (lock: Script) => {
       if (!matchesSignerAcpLock(lock, acp)) {
         return;
       }
+      matched += 1;
       if (!addresses.some(({ script }) => script.eq(lock))) {
         addresses.push(
           Address.from({ prefix: this.client.addressPrefix, script: lock }),
@@ -101,7 +104,7 @@ export class SignerCkbPublicKey extends Signer {
       cachedOutPoints.push(cell.outPoint);
       add(cell.cellOutput.lock);
       remaining -= 1;
-      if (remaining === 0) {
+      if (matched >= ACP_MATCH_LIMIT || remaining === 0) {
         return [secp256k1, ...addresses];
       }
     }
@@ -117,6 +120,9 @@ export class SignerCkbPublicKey extends Signer {
         continue;
       }
       add(cell.cellOutput.lock);
+      if (matched >= ACP_MATCH_LIMIT) {
+        break;
+      }
     }
 
     return [secp256k1, ...addresses];
