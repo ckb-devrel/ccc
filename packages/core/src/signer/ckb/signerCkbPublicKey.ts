@@ -1,11 +1,20 @@
 import { Address } from "../../address/index.js";
 import { bytesFrom } from "../../bytes/index.js";
 import { Script, Transaction, TransactionLike } from "../../ckb/index.js";
-import { CellDepInfo, Client, KnownScript } from "../../client/index.js";
+import {
+  CellDepInfo,
+  Client,
+  ClientIndexerSearchKey,
+  KnownScript,
+} from "../../client/index.js";
 import { hashCkbShort } from "../../hasher/index.js";
-import { Hex, HexLike, hexFrom } from "../../hex/index.js";
+import { Hex, hexFrom, HexLike } from "../../hex/index.js";
 import { Signer, SignerSignType, SignerType } from "../signer/index.js";
+import { matchesSignerAcpLock } from "./acpLock.js";
 import { SECP256K1_SIGNATURE_LENGTH } from "./secp256k1Signing.js";
+
+const ACP_MATCH_LIMIT = 10;
+const ACP_SCAN_LIMIT = 100;
 
 /**
  * @public
@@ -56,36 +65,64 @@ export class SignerCkbPublicKey extends Signer {
     return this.getAddressObjSecp256k1();
   }
 
+  /**
+   * Returns the default address and a bounded sample of discovered ACP
+   * addresses. This is not an exhaustive enumeration of ACP addresses.
+   */
   async getAddressObjs(): Promise<Address[]> {
     const secp256k1 = await this.getAddressObjSecp256k1();
 
-    const addresses: Address[] = [];
-    let count = 0;
-    for await (const cell of this.client.findCells({
-      script: await Script.fromKnownScript(
-        this.client,
-        KnownScript.AnyoneCanPay,
-        secp256k1.script.args,
-      ),
+    const acp = await Script.fromKnownScript(
+      this.client,
+      KnownScript.AnyoneCanPay,
+      secp256k1.script.args,
+    );
+
+    const key = ClientIndexerSearchKey.from({
+      script: acp,
       scriptType: "lock",
       scriptSearchMode: "prefix",
       withData: false,
-    })) {
-      if (count >= 10) {
-        break;
+    });
+    const addresses: Address[] = [];
+    let matched = 0;
+    let remaining = ACP_SCAN_LIMIT;
+    const add = (lock: Script) => {
+      if (!matchesSignerAcpLock(lock, acp)) {
+        return;
       }
-      count += 1;
+      matched += 1;
+      if (!addresses.some(({ script }) => script.eq(lock))) {
+        addresses.push(
+          Address.from({ prefix: this.client.addressPrefix, script: lock }),
+        );
+      }
+    };
 
-      if (addresses.some(({ script }) => script.eq(cell.cellOutput.lock))) {
+    const cachedOutPoints = [];
+    for await (const cell of this.client.cache.findCells(key)) {
+      cachedOutPoints.push(cell.outPoint);
+      add(cell.cellOutput.lock);
+      remaining -= 1;
+      if (matched >= ACP_MATCH_LIMIT || remaining === 0) {
+        return [secp256k1, ...addresses];
+      }
+    }
+
+    // Bound the RPC scan itself. findCells() can fetch more pages before
+    // yielding when it skips unusable or cached cells.
+    const { cells } = await this.client.findCellsPaged(key, "asc", remaining);
+    for (const cell of cells.slice(0, remaining)) {
+      if (
+        cachedOutPoints.some((outPoint) => outPoint.eq(cell.outPoint)) ||
+        (await this.client.cache.isUnusable(cell.outPoint))
+      ) {
         continue;
       }
-
-      addresses.push(
-        Address.from({
-          prefix: this.client.addressPrefix,
-          script: cell.cellOutput.lock,
-        }),
-      );
+      add(cell.cellOutput.lock);
+      if (matched >= ACP_MATCH_LIMIT) {
+        break;
+      }
     }
 
     return [secp256k1, ...addresses];
@@ -120,11 +157,7 @@ export class SignerCkbPublicKey extends Signer {
             await this.client.getKnownScript(KnownScript.Secp256k1Blake160)
           ).cellDeps,
         });
-      } else if (
-        lock.codeHash === acp.codeHash &&
-        lock.hashType === acp.hashType &&
-        lock.args.startsWith(acp.args)
-      ) {
+      } else if (matchesSignerAcpLock(lock, acp)) {
         scripts.push({
           script: lock,
           cellDeps: (await this.client.getKnownScript(KnownScript.AnyoneCanPay))
