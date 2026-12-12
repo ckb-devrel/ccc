@@ -324,6 +324,23 @@ export const MAINNET_SCRIPTS: Record<KnownScript, ScriptInfoLike | undefined> =
         },
       ],
     },
+    [KnownScript.Sphincs]: {
+      codeHash:
+        "0x302d35982f865ebcbedb9a9360e40530ed32adb8e10b42fbbe70d8312ff7cedf",
+      hashType: "type",
+      cellDeps: [
+        {
+          cellDep: {
+            outPoint: {
+              txHash:
+                "0x4598d00df2f3dc8bc40eee38689a539c94f6cc3720b7a2a6746736daa60f500a",
+              index: 0,
+            },
+            depType: "code",
+          },
+        },
+      ],
+    },
     [KnownScript.NostrLock]: {
       codeHash:
         "0x641a89ad2f77721b803cd50d01351c1f308444072d5fa20088567196c0574c68",
