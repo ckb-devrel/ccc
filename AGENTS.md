@@ -7,6 +7,13 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for the full contribution workflow. Keep
 - `packages/core` owns the SDK primitives (clients, signers, transactions and Molecule codecs); `packages/ccc` is the umbrella SDK. Check public exports and downstream consumers when changing a shared API.
 - `packages/connector` owns wallet connection UI. The app and Playground are in `packages/app` and `packages/playground`; documentation and runnable examples are in `packages/docs` and `packages/examples`.
 
+## Package layout
+
+- Before adding or reorganizing an npm package, compare it with the closest existing package. For a small SDK or adapter, use [DID CKB](packages/did-ckb) and [Lumos patches](packages/lumos-patches) as references. Keep `src/index.ts` as a small public barrel with `.js` import specifiers; put implementation and colocated `*.test.ts` files under `src/`. Only add subpath exports when callers need them; check that internal helpers are not exported accidentally.
+- Follow the peer package's TypeScript, ESLint, Prettier, and build conventions. For dual-format packages, check that `package.json` entries and declarations match `dist/` and `dist.commonjs/`, including their module-type metadata under `misc/basedirs/`. Use the test runner that fits the package, and register it in the root Vitest config if its tests should run in monorepo CI. Register TypeDoc entry points if the package is part of the API reference.
+- Match the published README structure in [UDT](packages/udt/README.md): CCC header, package title and badges, then concise package-specific usage and limitations. Use the actual package name in the npm badge and examples, and link only to documentation that exists. A package README is separate from the bilingual docs site.
+- For release-facing layout changes, run the package's build, lint and tests, then inspect `npm pack --dry-run --ignore-scripts` from its directory. Check for the intended README, JavaScript and declarations; generated junk, tests and unrelated files should not ship. Smoke-test both `import` and `require` where the package advertises both.
+
 ## Use the CCC Skills
 
 - When using or documenting the CCC SDK, start with [`ckb-ccc-fundamentals`](skills/ckb-ccc-fundamentals/SKILL.md), then use the task-specific skill for [signers](skills/ckb-ccc-signer-setup/SKILL.md), [transactions](skills/ckb-ccc-transactions/SKILL.md), [UDT](skills/ckb-ccc-udt/SKILL.md), [Spore](skills/ckb-ccc-spore/SKILL.md), or the [Playground](skills/ckb-ccc-playground/SKILL.md).
