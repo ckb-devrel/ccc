@@ -16,6 +16,7 @@ export enum KnownScript {
   PWLock = "PWLock",
   OmniLock = "OmniLock",
   NostrLock = "NostrLock",
+  Sphincs = "Sphincs",
   UniqueType = "UniqueType",
   DidCkb = "DidCkb",
 
