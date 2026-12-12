@@ -58,7 +58,7 @@
   },
   "dependencies": {
     "@ckb-ccc/core": "workspace:*",
-    "@scure/btc-signer": "2.4.1",
+    "@scure/btc-signer": "2.5.0",
     "valibot": "^1.4.1"
   },
   "packageManager": "pnpm@11.8.0",
