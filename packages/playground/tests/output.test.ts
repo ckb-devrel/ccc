@@ -13,12 +13,12 @@ describe("output snapshots", () => {
     const output = new ccc.CellOutput({ capacity: BigInt(1), lock });
     const point = new ccc.OutPoint({
       txHash: ccc.hexFrom("0x" + "11".repeat(32)),
-      index: BigInt(0),
+      index: 0,
     });
     const cell = new ccc.Cell(point, output, "0x1234");
     const input = new ccc.CellInput({
       previousOutput: point,
-      since: BigInt(0),
+      since: ccc.Since.from(0),
       cellOutput: output,
       outputData: "0x1234",
     });
