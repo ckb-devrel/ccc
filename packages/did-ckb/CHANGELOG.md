@@ -9,6 +9,22 @@
   - @ckb-ccc/core@2.0.0-next.2
   - @ckb-ccc/type-id@0.1.17-next.0
 
+## 0.2.18
+
+### Patch Changes
+
+- Updated dependencies [[`f4cd47f`](https://github.com/ckb-devrel/ccc/commit/f4cd47fa3545dfef90071bbb1c4cff9b88a29de7), [`b5fef6d`](https://github.com/ckb-devrel/ccc/commit/b5fef6d5410cd922e1ac22ea42551fa4360b3a72), [`1d180e7`](https://github.com/ckb-devrel/ccc/commit/1d180e7af7fc28c954a11a5394c5f55b41724aa5), [`65ed410`](https://github.com/ckb-devrel/ccc/commit/65ed4109dbdb62390f7fc87aa4c10550735275dd), [`01a609c`](https://github.com/ckb-devrel/ccc/commit/01a609c52a9791d653d53acca2f90eccec215772)]:
+  - @ckb-ccc/core@1.25.0
+  - @ckb-ccc/type-id@0.1.18
+
+## 0.2.17
+
+### Patch Changes
+
+- Updated dependencies [[`3a465c6`](https://github.com/ckb-devrel/ccc/commit/3a465c6a6f609d7a1cc0f51f50ff1e5c6e920dea)]:
+  - @ckb-ccc/core@1.24.0
+  - @ckb-ccc/type-id@0.1.17
+
 ## 0.2.16
 
 ### Patch Changes

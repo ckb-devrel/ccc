@@ -8,6 +8,25 @@
 - Updated dependencies [[`a449a45`](https://github.com/ckb-devrel/ccc/commit/a449a45505f50cd9672056b2607df6304ae0c89a), [`cc657a1`](https://github.com/ckb-devrel/ccc/commit/cc657a177e08fdd56e14befccf1e54f556dd9db4), [`6502363`](https://github.com/ckb-devrel/ccc/commit/6502363ec6a980bf04b4b360ffba465f00d910f8), [`068265f`](https://github.com/ckb-devrel/ccc/commit/068265fdfdb123bcb192a78b1290f305ec438e73), [`f085313`](https://github.com/ckb-devrel/ccc/commit/f085313fa35be3fa88989a1156126ad35a22cb3d), [`1274029`](https://github.com/ckb-devrel/ccc/commit/1274029a23bc1913bd777af0080d0a537283dacc), [`d70cb9d`](https://github.com/ckb-devrel/ccc/commit/d70cb9d44f159d90f54c3e00551a2fe1bac557f6), [`ed42a16`](https://github.com/ckb-devrel/ccc/commit/ed42a160b15905f7ba9cda0f07a92721262a00c1), [`3cb494a`](https://github.com/ckb-devrel/ccc/commit/3cb494afe98c5755f5db223183f7725b758bfb8d), [`1bcc9e2`](https://github.com/ckb-devrel/ccc/commit/1bcc9e21e3aa215d8f4704929fa57ea4f00a0c24), [`aafb18f`](https://github.com/ckb-devrel/ccc/commit/aafb18f6903222ab6e0d510aa485da6b419f24f4), [`332aaf1`](https://github.com/ckb-devrel/ccc/commit/332aaf19c20e6fb63ec36e3e35e697e8437bdf9f), [`e066488`](https://github.com/ckb-devrel/ccc/commit/e06648840ab394240ae7f08f000a1d4fa2644b31), [`6603a14`](https://github.com/ckb-devrel/ccc/commit/6603a14f4ceefc988e30bca8f3620dc77f457ad5)]:
   - @ckb-ccc/core@2.0.0-next.2
 
+## 1.6.18
+
+### Patch Changes
+
+- [#662](https://github.com/ckb-devrel/ccc/pull/662) [`f4cd47f`](https://github.com/ckb-devrel/ccc/commit/f4cd47fa3545dfef90071bbb1c4cff9b88a29de7) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - fix(core)!: match secondary scripts exactly by default
+
+  BREAKING CHANGE: `findCellsByLock` now matches the complete secondary type script. `findSpores` and `findSporeClusters` likewise match the complete owner lock. If you intentionally pass a partial script, use low-level `findCells` with a prefix filter instead. JoyID's CoTA lookup now explicitly retains its prefix behavior.
+
+- [#648](https://github.com/ckb-devrel/ccc/pull/648) [`edcfc8b`](https://github.com/ckb-devrel/ccc/commit/edcfc8b44af964a94823de9ae4cd1e5e059179d2) Thanks [@ashuralyk](https://github.com/ashuralyk)! - Update the Testnet V2 Spore and Cluster cell deps to the 2026-11-25 blackhole-lock redeployment of the same 0.2.2-beta.2 binaries. Both entries keep the same code hashes, `hashType: "data1"`, and `depType: "code"`. The new cells have no Type ID.
+- Updated dependencies [[`f4cd47f`](https://github.com/ckb-devrel/ccc/commit/f4cd47fa3545dfef90071bbb1c4cff9b88a29de7), [`b5fef6d`](https://github.com/ckb-devrel/ccc/commit/b5fef6d5410cd922e1ac22ea42551fa4360b3a72), [`1d180e7`](https://github.com/ckb-devrel/ccc/commit/1d180e7af7fc28c954a11a5394c5f55b41724aa5), [`65ed410`](https://github.com/ckb-devrel/ccc/commit/65ed4109dbdb62390f7fc87aa4c10550735275dd), [`01a609c`](https://github.com/ckb-devrel/ccc/commit/01a609c52a9791d653d53acca2f90eccec215772)]:
+  - @ckb-ccc/core@1.25.0
+
+## 1.6.17
+
+### Patch Changes
+
+- Updated dependencies [[`3a465c6`](https://github.com/ckb-devrel/ccc/commit/3a465c6a6f609d7a1cc0f51f50ff1e5c6e920dea)]:
+  - @ckb-ccc/core@1.24.0
+
 ## 1.6.16
 
 ### Patch Changes

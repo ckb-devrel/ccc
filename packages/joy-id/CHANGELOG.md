@@ -12,6 +12,23 @@
 - Updated dependencies [[`a449a45`](https://github.com/ckb-devrel/ccc/commit/a449a45505f50cd9672056b2607df6304ae0c89a), [`cc657a1`](https://github.com/ckb-devrel/ccc/commit/cc657a177e08fdd56e14befccf1e54f556dd9db4), [`6502363`](https://github.com/ckb-devrel/ccc/commit/6502363ec6a980bf04b4b360ffba465f00d910f8), [`068265f`](https://github.com/ckb-devrel/ccc/commit/068265fdfdb123bcb192a78b1290f305ec438e73), [`f085313`](https://github.com/ckb-devrel/ccc/commit/f085313fa35be3fa88989a1156126ad35a22cb3d), [`1274029`](https://github.com/ckb-devrel/ccc/commit/1274029a23bc1913bd777af0080d0a537283dacc), [`d70cb9d`](https://github.com/ckb-devrel/ccc/commit/d70cb9d44f159d90f54c3e00551a2fe1bac557f6), [`ed42a16`](https://github.com/ckb-devrel/ccc/commit/ed42a160b15905f7ba9cda0f07a92721262a00c1), [`3cb494a`](https://github.com/ckb-devrel/ccc/commit/3cb494afe98c5755f5db223183f7725b758bfb8d), [`1bcc9e2`](https://github.com/ckb-devrel/ccc/commit/1bcc9e21e3aa215d8f4704929fa57ea4f00a0c24), [`aafb18f`](https://github.com/ckb-devrel/ccc/commit/aafb18f6903222ab6e0d510aa485da6b419f24f4), [`332aaf1`](https://github.com/ckb-devrel/ccc/commit/332aaf19c20e6fb63ec36e3e35e697e8437bdf9f), [`e066488`](https://github.com/ckb-devrel/ccc/commit/e06648840ab394240ae7f08f000a1d4fa2644b31), [`6603a14`](https://github.com/ckb-devrel/ccc/commit/6603a14f4ceefc988e30bca8f3620dc77f457ad5)]:
   - @ckb-ccc/core@2.0.0-next.2
 
+## 1.2.9
+
+### Patch Changes
+
+- [#662](https://github.com/ckb-devrel/ccc/pull/662) [`f4cd47f`](https://github.com/ckb-devrel/ccc/commit/f4cd47fa3545dfef90071bbb1c4cff9b88a29de7) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - fix(core)!: match secondary scripts exactly by default
+
+  BREAKING CHANGE: `findCellsByLock` now matches the complete secondary type script. `findSpores` and `findSporeClusters` likewise match the complete owner lock. If you intentionally pass a partial script, use low-level `findCells` with a prefix filter instead. JoyID's CoTA lookup now explicitly retains its prefix behavior.
+- Updated dependencies [[`f4cd47f`](https://github.com/ckb-devrel/ccc/commit/f4cd47fa3545dfef90071bbb1c4cff9b88a29de7), [`b5fef6d`](https://github.com/ckb-devrel/ccc/commit/b5fef6d5410cd922e1ac22ea42551fa4360b3a72), [`1d180e7`](https://github.com/ckb-devrel/ccc/commit/1d180e7af7fc28c954a11a5394c5f55b41724aa5), [`65ed410`](https://github.com/ckb-devrel/ccc/commit/65ed4109dbdb62390f7fc87aa4c10550735275dd), [`01a609c`](https://github.com/ckb-devrel/ccc/commit/01a609c52a9791d653d53acca2f90eccec215772)]:
+  - @ckb-ccc/core@1.25.0
+
+## 1.2.8
+
+### Patch Changes
+
+- Updated dependencies [[`3a465c6`](https://github.com/ckb-devrel/ccc/commit/3a465c6a6f609d7a1cc0f51f50ff1e5c6e920dea)]:
+  - @ckb-ccc/core@1.24.0
+
 ## 1.2.7
 
 ### Patch Changes
@@ -19,10 +36,10 @@
 - [#605](https://github.com/ckb-devrel/ccc/pull/605) [`426b538`](https://github.com/ckb-devrel/ccc/commit/426b538b0fc19e841557d53c7afdb458be62ba53) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - `signPsbt` now always returns a PSBT. Previously JoyID returned a raw
   transaction when `autoFinalized` was true, and failed on PSBTs with inputs it
   couldn't sign.
-  
+
   If you broadcast the result of `signPsbt` directly, extract the transaction
   from the PSBT or use `signAndBroadcastPsbt` instead.
-  
+
   Automatic finalization uses the shared supported-script finalizer on all ready
   inputs, including previously signed inputs. Unsupported or incomplete inputs
   and already finalized inputs are preserved.
@@ -31,7 +48,7 @@
   calls `initEccLib`, which set global state.
 
 - [#605](https://github.com/ckb-devrel/ccc/pull/605) [`fd4c9a5`](https://github.com/ckb-devrel/ccc/commit/fd4c9a5d7accf51991ededc902844515a3f8baf3) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - Share stock-scure PSBT parsing and best-effort finalization between JoyID and Xverse. Use complete common-wallet PSBTs and finalize ready supported inputs on the original transaction, preserving normal scure parsing and transaction-wide checks. Retain unknown PSBT fields and bundle the helper into ESM and CommonJS output.
-  
+
   Both adapters finalize already signed inputs outside the wallet signing selection. Unsigned, finalized and unsupported inputs remain unchanged. Supported scripts include P2SH-P2WPKH, wrapped multisig and standard Taproot script templates.
 - Updated dependencies [[`153844d`](https://github.com/ckb-devrel/ccc/commit/153844d4b7a542b0389b6a58a8e52c7c36433296), [`df37b27`](https://github.com/ckb-devrel/ccc/commit/df37b2778c5b2172e2344ccdd74e7f9f5e20ea43), [`f60bb74`](https://github.com/ckb-devrel/ccc/commit/f60bb7441bf8f01fc62065df767815dee920e24e), [`b1771d8`](https://github.com/ckb-devrel/ccc/commit/b1771d8ab57df4e748202cec4794b1e9daf2fc7c), [`0337906`](https://github.com/ckb-devrel/ccc/commit/0337906cdb6925f6ec46b1a4c643bb8cb042487c), [`917545b`](https://github.com/ckb-devrel/ccc/commit/917545b0479e22d41a95690ce4d0578776e230c4)]:
   - @ckb-ccc/core@1.23.1
@@ -66,7 +83,7 @@
 ### Patch Changes
 
 - [#541](https://github.com/ckb-devrel/ccc/pull/541) [`7680821`](https://github.com/ckb-devrel/ccc/commit/7680821e0c113a790f00e0fe53e0d69f92588ce4) Thanks [@fghdotio](https://github.com/fghdotio)! - Apply the documented `signPsbt` defaults consistently across BTC wallets.
-  
+
   - UniSat and OKX now translate `SignPsbtOptions` into the wallet's own
     `{ autoFinalized, toSignInputs }` shape instead of forwarding the CCC
     options as-is, so `autoFinalized` defaults to `true` and `inputsToSign` is
@@ -201,7 +218,7 @@
 
 
 - [#346](https://github.com/ckb-devrel/ccc/pull/346) [`a803d5f`](https://github.com/ckb-devrel/ccc/commit/a803d5fba8d0e082c6aba14db156856025402e72) Thanks [@fghdotio](https://github.com/fghdotio)! - feat(core): add BTC PSBT signing support
-  
+
   - Add `SignerBtc.signPsbt()`, `signAndBroadcastPsbt()`, and `broadcastPsbt()` for signing and broadcasting PSBTs
   - Add `SignPsbtOptions` and `InputToSign` for configuring PSBT signing
 

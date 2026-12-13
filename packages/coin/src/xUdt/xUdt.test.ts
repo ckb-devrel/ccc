@@ -340,6 +340,10 @@ describe("CoinXUdt", () => {
     });
 
     await client.cache.markUsable(cellFlags0, cellFlagsOutputType);
+    vi.spyOn(client, "findCellsPaged").mockResolvedValue({
+      cells: [],
+      lastCursor: "0x",
+    });
     vi.spyOn(client, "findCellsOnChain").mockImplementation(
       async function* () {},
     );

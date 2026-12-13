@@ -34,6 +34,30 @@
 
 - [#637](https://github.com/ckb-devrel/ccc/pull/637) [`a449a45`](https://github.com/ckb-devrel/ccc/commit/a449a45505f50cd9672056b2607df6304ae0c89a) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - Publish all public packages together after merging master into next-major so their workspace dependencies use the corresponding prerelease versions.
 
+## 1.25.0
+
+### Minor Changes
+
+- [#656](https://github.com/ckb-devrel/ccc/pull/656) [`1d180e7`](https://github.com/ckb-devrel/ccc/commit/1d180e7af7fc28c954a11a5394c5f55b41724aa5) Thanks [@dqv12908](https://github.com/dqv12908)! - feat(core): add `Transaction.addNervosDaoDeposit`, `addNervosDaoWithdraw` and `addNervosDaoClaim` to build each phase of a Nervos DAO deposit, and `Transaction.addHeaderDeps` to add header deps without duplicates
+
+- [#670](https://github.com/ckb-devrel/ccc/pull/670) [`65ed410`](https://github.com/ckb-devrel/ccc/commit/65ed4109dbdb62390f7fc87aa4c10550735275dd) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - feat(core): register the SPHINCS+ lock for mainnet and testnet
+
+### Patch Changes
+
+- [#662](https://github.com/ckb-devrel/ccc/pull/662) [`f4cd47f`](https://github.com/ckb-devrel/ccc/commit/f4cd47fa3545dfef90071bbb1c4cff9b88a29de7) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - fix(core)!: match secondary scripts exactly by default
+
+  BREAKING CHANGE: `findCellsByLock` now matches the complete secondary type script. `findSpores` and `findSporeClusters` likewise match the complete owner lock. If you intentionally pass a partial script, use low-level `findCells` with a prefix filter instead. JoyID's CoTA lookup now explicitly retains its prefix behavior.
+
+- [#658](https://github.com/ckb-devrel/ccc/pull/658) [`b5fef6d`](https://github.com/ckb-devrel/ccc/commit/b5fef6d5410cd922e1ac22ea42551fa4360b3a72) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - Clean up abort listeners when JSON-RPC requests leave the concurrency queue and hand released slots directly to the next waiting request.
+
+- [#660](https://github.com/ckb-devrel/ccc/pull/660) [`01a609c`](https://github.com/ckb-devrel/ccc/commit/01a609c52a9791d653d53acca2f90eccec215772) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - Validate Anyone-Can-Pay lock arguments consistently during CKB signer address discovery and transaction preparation.
+
+## 1.24.0
+
+### Minor Changes
+
+- [#641](https://github.com/ckb-devrel/ccc/pull/641) [`3a465c6`](https://github.com/ckb-devrel/ccc/commit/3a465c6a6f609d7a1cc0f51f50ff1e5c6e920dea) Thanks [@LusoCryptoLabs](https://github.com/LusoCryptoLabs)! - feat(core): let a wallet sign a transaction with a pseudo input over the signer JSON-RPC. The wallet side rebuilds the cell of an input that cannot exist on chain (the only input, at out point index `0xffffffff`) from the lock of the first output, and no longer looks it up
+
 ## 1.23.1
 
 ### Patch Changes
@@ -43,9 +67,9 @@
 - [#636](https://github.com/ckb-devrel/ccc/pull/636) [`df37b27`](https://github.com/ckb-devrel/ccc/commit/df37b2778c5b2172e2344ccdd74e7f9f5e20ea43) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - Reject non-2xx HTTP responses and cancel their response bodies before parsing JSON so JSON-RPC requests can try the configured fallback endpoints.
 
 - [`f60bb74`](https://github.com/ckb-devrel/ccc/commit/f60bb7441bf8f01fc62065df767815dee920e24e) Thanks [@LusoCryptoLabs](https://github.com/LusoCryptoLabs)! - fix(core): verify JoyID signatures against the given key and message
-  
+
   Reject unsupported JoyID key types during message verification.
-  
+
   Verify binary passkey challenges against their original bytes while preserving text message semantics.
 
 - [#593](https://github.com/ckb-devrel/ccc/pull/593) [`b1771d8`](https://github.com/ckb-devrel/ccc/commit/b1771d8ab57df4e748202cec4794b1e9daf2fc7c) Thanks [@Hanssen0](https://github.com/Hanssen0)! - fix(core): ensure every matching multisig input satisfies the configured since
