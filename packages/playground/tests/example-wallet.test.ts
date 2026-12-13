@@ -33,9 +33,38 @@ describe("explicit read-only example wallet", () => {
     const client = mockClient("ckt");
     const signer = new ExampleWallet(client);
     expect(signer.publicKey).toBe(EXAMPLE_PUBLIC_KEY);
+    expect(signer).toBeInstanceOf(ccc.Signer);
     expect(signer).toBeInstanceOf(ccc.SignerCkbPublicKey);
     expect((await signer.getRecommendedAddressObj()).prefix).toBe("ckt");
     expect(client.sendTransaction).not.toHaveBeenCalled();
+  });
+
+  it("reconstructs a signer through the same public base class", async () => {
+    const client = ccc.ClientPublicTestnet.new({
+      transport: {
+        request: async () => {
+          throw new Error("Unexpected RPC request");
+        },
+      },
+    });
+    vi.spyOn(client, "findCellsPaged").mockResolvedValue({
+      cells: [],
+      lastCursor: "0x",
+    });
+    const signer = new ExampleWallet(client);
+    const address = await signer.getRecommendedAddress();
+    const reconstructed = await ccc.Signer.fromSignature(
+      client,
+      new ccc.Signature(
+        "0x",
+        EXAMPLE_PUBLIC_KEY,
+        ccc.SignerSignType.CkbSecp256k1,
+      ),
+      undefined,
+      address,
+    );
+    expect(reconstructed).toBeInstanceOf(ccc.Signer);
+    expect(await reconstructed?.getRecommendedAddress()).toBe(address);
   });
 
   it("rejects signing and sending before transaction preparation or RPC", async () => {
