@@ -26,6 +26,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) for the full contribution workflow. Keep
 ## Pull requests and releases
 
 - When merging release branches, especially `master` into `next-major`, compare each shared package's two parent versions by SemVer and keep the higher version. Do not select either branch's manifests wholesale or preserve a prerelease suffix at the cost of a downgrade. Keep the target Changesets prerelease mode and both changelog histories, and verify no merged manifest version is lower than either parent.
+- If a `master` sync adopts a stable package version on `next-major`, add a coordinated patch changeset for the public next-major packages (including newly imported public workspace packages) so they get fresh `next` prereleases together. Check the Changesets release plan and packed internal workspace dependencies against the planned prerelease versions before publishing; do not assume taking the higher version produces a new prerelease.
 
 - Target `dev` and use Conventional Commits. Add a changeset when an affected package needs a release; skip it for docs-only changes that do not require one.
 - Use public, absolute HTTPS image URLs in READMEs that may be published to npm or rendered outside GitHub. Do not rely on repository-relative image paths in those files.
