@@ -236,11 +236,12 @@ describe("Schema composition", () => {
   });
 
   it("preserves context and supports explicit input/output assertions without constructing instances", () => {
-    const contextual = new ccc.Codec<number, string, { prefix: string }>(
-      (n) => Uint8Array.of(n),
-      (bytes, context) => `${context?.prefix}${ccc.bytesFrom(bytes)[0]}`,
-      1,
-    );
+    const contextual = ccc.Codec.from<number, string, { prefix: string }>({
+      encode: (n) => Uint8Array.of(n),
+      decode: (bytes, context) =>
+        `${context?.prefix}${ccc.bytesFrom(bytes)[0]}`,
+      byteLength: 1,
+    });
     const schema = Schema.from([
       new Schema({ N: contextual }),
       "vector Ns <N>; table Box { values: Ns, }",

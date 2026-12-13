@@ -8,6 +8,16 @@ import {
   WalletReadyMessage,
 } from "../src/app/walletRecovery";
 
+function createOfflineClient() {
+  return ccc.ClientPublicTestnet.new({
+    transport: {
+      async request() {
+        throw new Error("Unexpected RPC call in offline test");
+      },
+    },
+  });
+}
+
 describe("wallet recovery timeline", () => {
   it("waits for success, emits once, and ignores rerenders/network changes", () => {
     const next = createWalletRecoveryTracker();
@@ -47,7 +57,7 @@ describe("wallet recovery timeline", () => {
       "Ready to run",
       [ready],
       1,
-      new ccc.ClientPublicTestnet(),
+      createOfflineClient(),
       true,
     );
     expect(entry[2][0]).toBe(ready);
@@ -56,7 +66,7 @@ describe("wallet recovery timeline", () => {
   });
   it("keeps the original failure in the error filter after readiness is appended", () => {
     const failure = new MissingWalletError();
-    const client = new ccc.ClientPublicTestnet();
+    const client = createOfflineClient();
     const error = captureOutputEntry(
       "error",
       "Execution failed",

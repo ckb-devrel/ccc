@@ -82,7 +82,13 @@ afterEach(async () => {
 });
 
 async function pair(seed = "11") {
-  const client = new ClientPublicTestnet();
+  const client = ClientPublicTestnet.new({
+    transport: {
+      async request() {
+        throw new Error("Unexpected RPC call in offline test");
+      },
+    },
+  });
   const lookups: string[] = [];
   vi.spyOn(client, "getCell").mockImplementation(async (op) => {
     lookups.push(key(OutPoint.from(op)));
@@ -118,7 +124,13 @@ async function pair(seed = "11") {
       }
     },
   };
-  const dappClient = new ClientPublicTestnet();
+  const dappClient = ClientPublicTestnet.new({
+    transport: {
+      async request() {
+        throw new Error("Unexpected RPC call in offline test");
+      },
+    },
+  });
   vi.spyOn(dappClient, "getCell").mockRejectedValue(
     new Error("the dApp must not look up"),
   );

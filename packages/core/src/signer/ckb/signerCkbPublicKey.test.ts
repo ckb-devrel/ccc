@@ -18,7 +18,13 @@ function cell(lock: Script, index: number): Cell {
 }
 
 async function setup() {
-  const client = new ClientPublicTestnet();
+  const client = ClientPublicTestnet.new({
+    transport: {
+      async request() {
+        throw new Error("Unexpected RPC call in offline test");
+      },
+    },
+  });
   const signer = new SignerCkbPrivateKey(client, `0x${"11".repeat(32)}`);
   const secp = (await signer.getAddressObjSecp256k1()).script;
   const acp = await Script.fromKnownScript(
