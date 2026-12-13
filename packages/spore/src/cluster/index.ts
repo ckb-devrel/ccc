@@ -255,6 +255,9 @@ export async function* findSporeClusters(params: {
   scriptInfo: SporeScriptInfo;
 }> {
   const { client, lock, order, limit, scriptInfos } = params;
+  const filter = lock
+    ? ccc.ClientIndexerSearchKeyFilter.exactScript(lock)
+    : undefined;
   for (const scriptInfo of scriptInfos ??
     Object.values(getClusterScriptInfos(client))) {
     if (!scriptInfo) {
@@ -270,11 +273,7 @@ export async function* findSporeClusters(params: {
         scriptType: "type",
         scriptSearchMode: "prefix",
         withData: true,
-        filter: lock
-          ? {
-              script: lock,
-            }
-          : undefined,
+        filter,
       },
       order,
       limit,

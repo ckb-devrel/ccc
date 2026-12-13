@@ -143,6 +143,378 @@ describe("Transaction", () => {
     });
   });
 
+  describe("addHeaderDeps", () => {
+    it("adds header deps in order and skips the existing ones", () => {
+      const hashes = [1, 2].map((i) => ccc.hexFrom(new Uint8Array(32).fill(i)));
+      const tx = ccc.Transaction.from({ headerDeps: [hashes[0]] });
+
+      tx.addHeaderDeps(hashes[1], ccc.bytesFrom(hashes[0]), hashes[1]);
+
+      expect(tx.headerDeps).toEqual(hashes);
+    });
+  });
+
+  describe("Nervos DAO builders", () => {
+    const hashOf = (byte: number) => ccc.hexFrom(new Uint8Array(32).fill(byte));
+    const header = (
+      number: ccc.NumLike,
+      epoch: ccc.EpochLike,
+      ar: ccc.NumLike,
+      hash: ccc.Hex,
+    ) =>
+      ccc.ClientBlockHeader.from({
+        version: 0n,
+        compactTarget: 0n,
+        timestamp: 0n,
+        number,
+        epoch,
+        parentHash: hashOf(0),
+        transactionsRoot: hashOf(0),
+        proposalsHash: hashOf(0),
+        extraHash: hashOf(0),
+        dao: { c: 0n, ar, s: 0n, u: 0n },
+        nonce: 0n,
+        hash,
+      });
+
+    const depositHeader = header(
+      0x1234n,
+      [5n, 900n, 1800n],
+      10n ** 16n,
+      hashOf(0xd1),
+    );
+    const laterDepositHeader = header(
+      0x5678n,
+      [7n, 100n, 1800n],
+      10n ** 16n + 10n ** 12n,
+      hashOf(0xd2),
+    );
+    const withdrawHeader = header(
+      0x9abcn,
+      [100n, 0n, 1800n],
+      10n ** 16n + 10n ** 13n,
+      hashOf(0xee),
+    );
+    const depositHeaders = [depositHeader, laterDepositHeader];
+
+    let dao: ccc.Script;
+    let daoCellDeps: ccc.CellDep[];
+    let deposited: ccc.Cell[];
+    let withdrawing: ccc.Cell[];
+
+    beforeEach(async () => {
+      dao = await ccc.Script.fromKnownScript(
+        client,
+        ccc.KnownScript.NervosDao,
+        "0x",
+      );
+      daoCellDeps = await client.getCellDeps(
+        (await client.getKnownScript(ccc.KnownScript.NervosDao)).cellDeps,
+      );
+
+      const daoCell = (txHash: ccc.Hex, outputData: ccc.BytesLike) =>
+        ccc.Cell.from({
+          outPoint: { txHash, index: 0 },
+          cellOutput: {
+            capacity: ccc.fixedPointFrom(1000),
+            lock,
+            type: dao,
+          },
+          outputData,
+        });
+      deposited = depositHeaders.map((_, i) =>
+        daoCell(hashOf(0xa0 + i), "0x0000000000000000"),
+      );
+      withdrawing = depositHeaders.map(({ number }, i) =>
+        daoCell(hashOf(0xb0 + i), ccc.numLeToBytes(number, 8)),
+      );
+
+      // Deposited cells are committed in their deposit blocks, withdrawing cells in the withdraw block.
+      vi.spyOn(client, "getCellWithHeader").mockImplementation(
+        async (outPoint) => {
+          const depositedIndex = deposited.findIndex((cell) =>
+            cell.outPoint.eq(outPoint),
+          );
+          if (depositedIndex !== -1) {
+            return {
+              cell: deposited[depositedIndex],
+              header: depositHeaders[depositedIndex],
+            };
+          }
+
+          const cell = withdrawing.find((cell) => cell.outPoint.eq(outPoint));
+          return cell && { cell, header: withdrawHeader };
+        },
+      );
+      vi.spyOn(client, "getHeaderByNumber").mockImplementation(async (number) =>
+        depositHeaders.find((h) => h.number === ccc.numFrom(number)),
+      );
+    });
+
+    describe("addNervosDaoDeposit", () => {
+      it("adds a deposit cell with the requested capacity and the cell deps", async () => {
+        const tx = ccc.Transaction.default();
+
+        const len = await tx.addNervosDaoDeposit(client, {
+          lock,
+          capacity: ccc.fixedPointFrom(1000),
+        });
+
+        expect(len).toBe(1);
+        expect(
+          tx.outputs[0].eq({
+            capacity: ccc.fixedPointFrom(1000),
+            lock,
+            type: dao,
+          }),
+        ).toBe(true);
+        expect(tx.outputsData).toEqual(["0x0000000000000000"]);
+        expect(tx.cellDeps).toEqual(daoCellDeps);
+        expect(tx.inputs).toHaveLength(0);
+        expect(await tx.getOutput(0)!.isNervosDao(client, "deposited")).toBe(
+          true,
+        );
+      });
+
+      it("defaults to the occupied capacity and adds the cell deps once", async () => {
+        const tx = ccc.Transaction.default();
+
+        await tx.addNervosDaoDeposit(client, { lock });
+        const len = await tx.addNervosDaoDeposit(client, { lock });
+
+        expect(len).toBe(2);
+        // 8 (capacity) + 53 (lock) + 33 (type) + 8 (data)
+        expect(tx.outputs.map((o) => o.capacity)).toEqual([
+          ccc.fixedPointFrom(102),
+          ccc.fixedPointFrom(102),
+        ]);
+        expect(tx.cellDeps).toEqual(daoCellDeps);
+      });
+
+      it("treats a zero capacity as the occupied minimum", async () => {
+        const tx = ccc.Transaction.default();
+
+        const len = await tx.addNervosDaoDeposit(client, {
+          lock,
+          capacity: 0n,
+        });
+
+        expect(len).toBe(1);
+        expect(tx.outputs[0].capacity).toBe(ccc.fixedPointFrom(102));
+        expect(tx.cellDeps).toEqual(daoCellDeps);
+      });
+
+      it("rejects an explicit capacity below the occupied minimum", async () => {
+        const tx = ccc.Transaction.default();
+
+        await expect(
+          tx.addNervosDaoDeposit(client, {
+            lock,
+            capacity: ccc.fixedPointFrom(50),
+          }),
+        ).rejects.toThrow(/occupied minimum/);
+        expect(tx.eq(ccc.Transaction.default())).toBe(true);
+      });
+    });
+
+    describe("addNervosDaoWithdraw", () => {
+      it("replaces a deposited cell with its withdrawing cell at the same index", async () => {
+        const tx = ccc.Transaction.default();
+
+        const len = await tx.addNervosDaoWithdraw(client, deposited[0]);
+
+        expect(len).toBe(1);
+        expect(tx.inputs[0].previousOutput.eq(deposited[0].outPoint)).toBe(
+          true,
+        );
+        expect(tx.inputs[0].since).toBe(0n);
+        expect(tx.outputs[0].eq(deposited[0].cellOutput)).toBe(true);
+        expect(tx.outputs[0]).not.toBe(deposited[0].cellOutput);
+        expect(tx.outputsData).toEqual(["0x3412000000000000"]);
+        expect(tx.headerDeps).toEqual([depositHeader.hash]);
+        expect(tx.cellDeps).toEqual(daoCellDeps);
+        expect(tx.witnesses).toEqual([]);
+        expect(await tx.getOutput(0)!.isNervosDao(client, "withdrew")).toBe(
+          true,
+        );
+      });
+
+      it("keeps every withdrawal aligned and leaves room for fee completion", async () => {
+        const tx = ccc.Transaction.default();
+
+        await tx.addNervosDaoWithdraw(client, deposited[0]);
+        const len = await tx.addNervosDaoWithdraw(client, deposited[1]);
+        // Whatever comes after no longer has to be aligned.
+        tx.addOutput({ lock });
+
+        expect(len).toBe(2);
+        expect(
+          tx.inputs.map((input, i) =>
+            input.previousOutput.eq(deposited[i].outPoint),
+          ),
+        ).toEqual([true, true]);
+        expect(tx.outputsData.slice(0, 2)).toEqual([
+          "0x3412000000000000",
+          "0x7856000000000000",
+        ]);
+        expect(tx.headerDeps).toEqual([
+          depositHeader.hash,
+          laterDepositHeader.hash,
+        ]);
+        expect(tx.cellDeps).toEqual(daoCellDeps);
+      });
+
+      it.each([
+        ["an extra output", 0, 1],
+        ["an extra input", 1, 0],
+      ])(
+        "rejects a transaction with %s instead of misaligning the cells",
+        async (_, inputs, outputs) => {
+          const tx = ccc.Transaction.from({
+            inputs: Array.from({ length: inputs }, () => ({
+              previousOutput: { txHash: hashOf(0xcc), index: 0 },
+            })),
+            outputs: Array.from({ length: outputs }, () => ({ lock })),
+          });
+          const before = tx.clone();
+
+          await expect(
+            tx.addNervosDaoWithdraw(client, deposited[0]),
+          ).rejects.toThrow(/same index/);
+          expect(tx.eq(before)).toBe(true);
+        },
+      );
+
+      it("rejects cells that are not deposited Nervos DAO cells", async () => {
+        const tx = ccc.Transaction.default();
+        const plain = ccc.Cell.from({
+          outPoint: { txHash: hashOf(0xcc), index: 0 },
+          cellOutput: { lock },
+          outputData: "0x0000000000000000",
+        });
+
+        await expect(
+          tx.addNervosDaoWithdraw(client, withdrawing[0]),
+        ).rejects.toThrow(/not a deposited Nervos DAO cell/);
+        await expect(tx.addNervosDaoWithdraw(client, plain)).rejects.toThrow(
+          /not a deposited Nervos DAO cell/,
+        );
+        expect(tx.eq(ccc.Transaction.default())).toBe(true);
+      });
+
+      it("rejects a withdrawing cell whose eight data bytes were not loaded", async () => {
+        const tx = ccc.Transaction.default();
+        const incomplete = {
+          outPoint: withdrawing[0].outPoint,
+          cellOutput: withdrawing[0].cellOutput,
+        };
+
+        await expect(
+          tx.addNervosDaoWithdraw(client, incomplete),
+        ).rejects.toThrow(/expected 8 bytes of Nervos DAO cell data/);
+        expect(tx.eq(ccc.Transaction.default())).toBe(true);
+      });
+    });
+
+    describe("addNervosDaoClaim", () => {
+      it("fills the header deps, since and witness the Nervos DAO script checks", async () => {
+        const tx = ccc.Transaction.default();
+
+        const len = await tx.addNervosDaoClaim(client, withdrawing[0]);
+
+        expect(len).toBe(1);
+        expect(tx.inputs[0].previousOutput.eq(withdrawing[0].outPoint)).toBe(
+          true,
+        );
+        expect(tx.headerDeps).toEqual([
+          depositHeader.hash,
+          withdrawHeader.hash,
+        ]);
+        expect(tx.getWitnessArgs(0)).toEqual(
+          ccc.WitnessArgs.from({ inputType: "0x0000000000000000" }),
+        );
+        expect(tx.cellDeps).toEqual(daoCellDeps);
+        expect(tx.outputs).toHaveLength(0);
+
+        // Deposited at 5 + 900/1800, withdrawn at 100: the first cycle ends at 185 + 900/1800.
+        const since = ccc.Since.fromNum(tx.inputs[0].since);
+        expect([since.relative, since.metric]).toEqual(["absolute", "epoch"]);
+        expect(since.value).toBe(
+          ccc.calcDaoClaimEpoch(depositHeader, withdrawHeader).toNum(),
+        );
+        expect(ccc.Epoch.fromNum(since.value).eq([185n, 900n, 1800n])).toBe(
+          true,
+        );
+      });
+
+      it("points each witness at its own deposit header, whatever the header deps already hold", async () => {
+        const tx = ccc.Transaction.from({ headerDeps: [hashOf(0x77)] });
+
+        await tx.addNervosDaoClaim(client, withdrawing[1]);
+        await tx.addNervosDaoClaim(client, withdrawing[0]);
+
+        expect(tx.headerDeps).toEqual([
+          hashOf(0x77),
+          laterDepositHeader.hash,
+          withdrawHeader.hash,
+          depositHeader.hash,
+        ]);
+        expect(tx.getWitnessArgs(0)?.inputType).toBe("0x0100000000000000");
+        expect(tx.getWitnessArgs(1)?.inputType).toBe("0x0300000000000000");
+      });
+
+      it("keeps the witness when the lock signature is prepared afterwards", async () => {
+        const tx = ccc.Transaction.from({ headerDeps: [hashOf(0x77)] });
+
+        await tx.addNervosDaoClaim(client, withdrawing[0]);
+        await tx.prepareSighashAllWitness(lock, 65, client);
+
+        const witness = tx.getWitnessArgs(0);
+        expect(witness?.inputType).toBe("0x0100000000000000");
+        expect(witness?.lock).toBe(ccc.hexFrom(new Uint8Array(65)));
+      });
+
+      it("counts the compensation as input capacity", async () => {
+        const tx = ccc.Transaction.default();
+
+        await tx.addNervosDaoClaim(client, withdrawing[0]);
+
+        const profit = ccc.calcDaoProfit(
+          withdrawing[0].capacityFree,
+          depositHeader,
+          withdrawHeader,
+        );
+        expect(profit).toBeGreaterThan(0n);
+        expect(await tx.getInputsCapacityExtra(client)).toBe(profit);
+        expect(await tx.getInputsCapacity(client)).toBe(
+          ccc.fixedPointFrom(1000) + profit,
+        );
+      });
+
+      it("rejects cells that are not withdrawing Nervos DAO cells", async () => {
+        const tx = ccc.Transaction.default();
+
+        await expect(
+          tx.addNervosDaoClaim(client, deposited[0]),
+        ).rejects.toThrow(/not a withdrawing Nervos DAO cell/);
+        expect(tx.eq(ccc.Transaction.default())).toBe(true);
+      });
+
+      it("rejects a withdrawing cell whose eight data bytes were not loaded", async () => {
+        const tx = ccc.Transaction.default();
+        const incomplete = {
+          outPoint: withdrawing[0].outPoint,
+          cellOutput: withdrawing[0].cellOutput,
+        };
+
+        await expect(tx.addNervosDaoClaim(client, incomplete)).rejects.toThrow(
+          /expected 8 bytes of Nervos DAO cell data/,
+        );
+        expect(tx.eq(ccc.Transaction.default())).toBe(true);
+      });
+    });
+  });
+
   describe("indexed setters", () => {
     const input = (suffix: string, index = 0): ccc.CellInputLike => ({
       previousOutput: {
