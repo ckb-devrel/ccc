@@ -1,0 +1,58 @@
+{
+  "name": "@ckb-ccc/sphincs-lock",
+  "version": "0.0.0",
+  "description": "Optional CCC adapter for the deployed CKB SPHINCS+ lock",
+  "license": "MIT",
+  "private": false,
+  "homepage": "https://github.com/ckb-devrel/ccc",
+  "repository": {
+    "type": "git",
+    "url": "git://github.com/ckb-devrel/ccc.git"
+  },
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "main": "./dist.commonjs/index.js",
+  "module": "./dist/index.mjs",
+  "exports": {
+    ".": {
+      "import": "./dist/index.mjs",
+      "require": "./dist.commonjs/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "dist.commonjs"
+  ],
+  "scripts": {
+    "test": "vitest",
+    "test:ci": "vitest run",
+    "build": "tsdown",
+    "lint": "tsc --noEmit && eslint ./src",
+    "format": "prettier --write . && eslint --fix ./src"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.0.0",
+    "eslint": "^10.5.0",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-prettier": "^5.5.6",
+    "prettier": "^3.8.4",
+    "prettier-plugin-organize-imports": "^4.3.0",
+    "tsdown": "^0.23.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "typescript": "npm:@typescript/typescript6@^6.0.2",
+    "typescript-eslint": "^8.61.1",
+    "vitest": "^4.1.12"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@ckb-ccc/core": "workspace:*",
+    "@noble/post-quantum": "0.6.1"
+  },
+  "packageManager": "pnpm@11.8.0",
+  "types": "./dist.commonjs/index.d.ts"
+}
