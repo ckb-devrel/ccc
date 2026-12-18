@@ -141,6 +141,14 @@ The connector UI (`@ckb-ccc/connector`) ships its translations in `packages/conn
 
 To fix a wrong translation, edit the value in the locale file directly; never reuse a key for a different meaning — add a new key instead.
 
+### Publishing a Stable Release (for maintainers)
+
+Merge the Changesets version PR to publish from that exact commit on `dev` or
+`releases/**`. A later push without a version bump does not publish versions
+left pending by a previous run. If a publish fails, rerun the failed jobs on
+the original workflow run so the same commit and release manifest are reused.
+Already published packages are not republished.
+
 ### Publishing a Canary Release (for maintainers)
 
 Maintainers can publish a canary release to npm by commenting `/canary` on a pull request. This will trigger a workflow that builds and publishes a new version to npm with the `canary` tag.

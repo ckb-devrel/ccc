@@ -11,6 +11,10 @@ on:
         description: Git ref to publish
         type: string
         default: ""
+      stable_manifest:
+        description: Pinned stable package names and versions, or empty for other modes
+        type: string
+        default: ""
     outputs:
       published:
         description: Whether packages were published
@@ -55,6 +59,15 @@ jobs:
           pnpm exec changeset version --snapshot canary --snapshot-prerelease-template '{tag}-{commit}'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check the remaining stable publish plan
+        if: inputs.stable_manifest != ''
+        env:
+          RELEASE_MANIFEST: ${{ inputs.stable_manifest }}
+        run: |
+          plan="$RUNNER_TEMP/stable-publish-plan.json"
+          pnpm exec changeset publish-plan --output "$plan"
+          node .github/scripts/stable-release-plan.mjs verify "$plan"
 
       - name: Publish to npm
         id: changesets

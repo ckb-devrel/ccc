@@ -7,6 +7,10 @@ on:
         description: GitHub release name prefix
         type: string
         default: CCC Release
+      pin_stable_release:
+        description: Publish only package versions changed by this stable push
+        type: boolean
+        default: false
 
 jobs:
   select-mode:
@@ -19,6 +23,8 @@ jobs:
       release_manifest: ${{ steps.release.outputs.manifest }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: ${{ inputs.pin_stable_release && '0' || '1' }}
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -37,9 +43,20 @@ jobs:
       - name: Collect release manifest
         id: release
         if: steps.changesets.outputs.mode == 'publish'
+        env:
+          PIN_STABLE_RELEASE: ${{ inputs.pin_stable_release }}
         run: |
           plan="$RUNNER_TEMP/publish-plan.json"
           pnpm exec changeset publish-plan --output "$plan"
+          if [[ "$PIN_STABLE_RELEASE" == 'true' ]]; then
+            manifest=$(node .github/scripts/stable-release-plan.mjs select "$plan")
+            if [[ "$manifest" == '[]' ]]; then
+              echo "No planned stable package version changed in this push; retry the original release run if needed."
+              exit 0
+            fi
+            echo "manifest=$manifest" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           node -e '
             const fs = require("node:fs");
             const { plan } = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
@@ -81,9 +98,12 @@ jobs:
 
   publish:
     name: Publish to npm
-    if: needs.select-mode.outputs.mode == 'publish'
+    if: needs.select-mode.outputs.mode == 'publish' && needs.select-mode.outputs.release_manifest != ''
     needs: select-mode
     uses: ./.github/workflows/_publish-packages.yaml
+    with:
+      ref: ${{ github.sha }}
+      stable_manifest: ${{ inputs.pin_stable_release && needs.select-mode.outputs.release_manifest || '' }}
     secrets: inherit
 
   finalize:
@@ -91,5 +111,6 @@ jobs:
     needs: [select-mode, publish]
     uses: ./.github/workflows/_finalize-release.yaml
     with:
+      ref: ${{ github.sha }}
       manifest: ${{ needs.select-mode.outputs.release_manifest }}
       release_name: ${{ inputs.release_name }}

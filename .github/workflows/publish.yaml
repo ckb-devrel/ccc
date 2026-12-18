@@ -10,9 +10,13 @@ on:
       - dev
       - "releases/**"
 
-concurrency: ${{ github.workflow }}-${{ github.ref }}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  queue: max
 
 jobs:
   release:
     uses: ./.github/workflows/_changesets-release.yaml
     secrets: inherit
+    with:
+      pin_stable_release: true
