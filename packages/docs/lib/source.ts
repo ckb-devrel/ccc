@@ -10,8 +10,8 @@ import { docsContentRoute, docsImageRoute, docsRoute, siteUrl } from './shared';
 // Main docs collection — modules like Getting Started, Concepts, Guides, Wallets
 export const docs = defineDocs({
   dir: 'content/docs',
-  async: false,
   docs: {
+    async: false,
     // Require a non-empty `description` so the auto-generated llms.txt index
     // always carries a one-line summary for every page (AI consumption).
     schema: pageSchema.extend({
@@ -29,8 +29,8 @@ export const docs = defineDocs({
 // Blog posts — use defineDocs so the loader's `toFumadocsSource()` works
 export const blog = defineDocs({
   dir: 'content/blog',
-  async: false,
   docs: {
+    async: false,
     schema: pageSchema.extend({
       author: z.string(),
       date: z.string().date().or(z.date()),
