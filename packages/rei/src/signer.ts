@@ -148,10 +148,12 @@ export class ReiSigner extends ccc.Signer {
     txLike: ccc.TransactionLike,
   ): Promise<ccc.Transaction> {
     const tx = ccc.Transaction.from(txLike);
-    await tx.addCellDepsOfKnownScripts(
-      this.client,
+    const lock = await this.client.getKnownScript(
       ccc.KnownScript.Secp256k1Blake160,
     );
+    if ((await tx.findInputIndexByLockId(lock, this.client)) !== undefined) {
+      await tx.addCellDepInfos(this.client, lock.cellDeps);
+    }
     return ccc.reduceAsync(
       await this.getAddressObjs(),
       (tx: ccc.Transaction, { script }) =>
