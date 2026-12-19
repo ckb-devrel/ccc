@@ -20,6 +20,66 @@
   - @ckb-ccc/utxo-global@2.0.0-next.0
   - @ckb-ccc/xverse@2.0.0-next.0
 
+## 2.0.0-next.1
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ckb-ccc/shell@2.0.0-next.1
+  - @ckb-ccc/joy-id@1.3.0-next.0
+  - @ckb-ccc/eip6963@1.1.14-next.0
+  - @ckb-ccc/nip07@1.1.14-next.0
+  - @ckb-ccc/okx@1.2.5-next.0
+  - @ckb-ccc/rei@1.1.14-next.0
+  - @ckb-ccc/uni-sat@1.2.5-next.0
+  - @ckb-ccc/utxo-global@1.2.5-next.0
+  - @ckb-ccc/xverse@1.2.5-next.0
+
+## 1.3.10
+
+### Patch Changes
+
+- Updated dependencies [[`cebea71`](https://github.com/ckb-devrel/ccc/commit/cebea7130451d7d27d12c04f693af7e6901ec393)]:
+  - @ckb-ccc/joy-id@1.2.10
+  - @ckb-ccc/rei@1.1.19
+  - @ckb-ccc/utxo-global@1.2.10
+  - @ckb-ccc/eip6963@1.1.19
+  - @ckb-ccc/nip07@1.1.19
+  - @ckb-ccc/okx@1.2.10
+  - @ckb-ccc/shell@1.4.2
+  - @ckb-ccc/uni-sat@1.2.10
+  - @ckb-ccc/xverse@1.2.10
+
+## 1.3.9
+
+### Patch Changes
+
+- Updated dependencies [[`f4cd47f`](https://github.com/ckb-devrel/ccc/commit/f4cd47fa3545dfef90071bbb1c4cff9b88a29de7)]:
+  - @ckb-ccc/joy-id@1.2.9
+  - @ckb-ccc/eip6963@1.1.18
+  - @ckb-ccc/nip07@1.1.18
+  - @ckb-ccc/okx@1.2.9
+  - @ckb-ccc/rei@1.1.18
+  - @ckb-ccc/shell@1.4.1
+  - @ckb-ccc/uni-sat@1.2.9
+  - @ckb-ccc/utxo-global@1.2.9
+  - @ckb-ccc/xverse@1.2.9
+
+## 1.3.8
+
+### Patch Changes
+
+- Updated dependencies [[`725e33e`](https://github.com/ckb-devrel/ccc/commit/725e33eb4abb600cfc585956b78a8ae0480e27b2)]:
+  - @ckb-ccc/shell@1.4.0
+  - @ckb-ccc/eip6963@1.1.17
+  - @ckb-ccc/joy-id@1.2.8
+  - @ckb-ccc/nip07@1.1.17
+  - @ckb-ccc/okx@1.2.8
+  - @ckb-ccc/rei@1.1.17
+  - @ckb-ccc/uni-sat@1.2.8
+  - @ckb-ccc/utxo-global@1.2.8
+  - @ckb-ccc/xverse@1.2.8
+
 ## 1.3.7
 
 ### Patch Changes
@@ -64,21 +124,6 @@
   - @ckb-ccc/uni-sat@1.2.5
   - @ckb-ccc/utxo-global@1.2.5
   - @ckb-ccc/xverse@1.2.5
-
-## 2.0.0-next.1
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @ckb-ccc/shell@2.0.0-next.1
-  - @ckb-ccc/joy-id@1.3.0-next.0
-  - @ckb-ccc/eip6963@1.1.14-next.0
-  - @ckb-ccc/nip07@1.1.14-next.0
-  - @ckb-ccc/okx@1.2.5-next.0
-  - @ckb-ccc/rei@1.1.14-next.0
-  - @ckb-ccc/uni-sat@1.2.5-next.0
-  - @ckb-ccc/utxo-global@1.2.5-next.0
-  - @ckb-ccc/xverse@1.2.5-next.0
 
 ## 1.3.4
 

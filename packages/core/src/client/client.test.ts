@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Cell, OutPoint, Transaction } from "../ckb";
+import { Cell, OutPoint, Script, Transaction } from "../ckb";
 import { JsonRpcTransportHttp } from "../jsonRpc/transports/http";
 import { ClientCacheMemory } from "./cache/memory";
 import { ClientPublicTestnet } from "./clientPublicTestnet";
 import {
   ClientTransactionResponse,
+  ErrorClientResolveUnknown,
   ErrorClientVerification,
 } from "./clientTypes";
 
@@ -24,6 +25,101 @@ describe("Client", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  describe("sendTransaction", () => {
+    const input = OutPoint.from({
+      txHash: `0x${"1".repeat(64)}`,
+      index: 0,
+    });
+    const dep = OutPoint.from({ txHash: input.txHash, index: 1 });
+    const lock = Script.from({
+      codeHash: `0x${"0".repeat(64)}`,
+      hashType: "type",
+      args: "0x",
+    });
+    let tx: Transaction;
+
+    function unknownOutPoint(outPoint: OutPoint) {
+      return new ErrorClientResolveUnknown({ data: "" }, outPoint);
+    }
+
+    beforeEach(async () => {
+      tx = Transaction.from({
+        inputs: [{ previousOutput: input }],
+        cellDeps: [{ outPoint: dep, depType: "code" }],
+        outputs: [{ capacity: 9_999_999_000n, lock }],
+      });
+      await client.cache.markUsable({
+        outPoint: input,
+        cellOutput: { capacity: 10_000_000_000n, lock },
+        outputData: "0x",
+      });
+    });
+
+    it("clears stale local spends after a rejected input without resending", async () => {
+      const spent = OutPoint.from({ txHash: input.txHash, index: 2 });
+      const abandoned = Transaction.from({
+        inputs: [{ previousOutput: spent }],
+        outputs: [{ capacity: 10_000_000_000n, lock }],
+      });
+      await client.cache.markTransactions(abandoned);
+      expect(await client.cache.isUnusable(spent)).toBe(true);
+
+      const error = unknownOutPoint(input);
+      const send = vi
+        .spyOn(client, "sendTransactionNoCache")
+        .mockRejectedValue(error);
+      const mark = vi.spyOn(client.cache, "markTransactions");
+
+      await expect(client.sendTransaction(tx)).rejects.toBe(error);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(mark).not.toHaveBeenCalled();
+      expect(await client.cache.getCell(input)).toBeUndefined();
+      expect(await client.cache.isUnusable(spent)).toBe(false);
+      expect(
+        await client.cache.getTransactionResponse(abandoned.hash()),
+      ).toBeUndefined();
+    });
+
+    it.each([unknownOutPoint(dep), new Error("transport timeout")])(
+      "keeps the cache on an unrelated rejection: %s",
+      async (error) => {
+        const send = vi
+          .spyOn(client, "sendTransactionNoCache")
+          .mockRejectedValue(error);
+        const clear = vi.spyOn(client.cache, "clear");
+
+        await expect(client.sendTransaction(tx)).rejects.toBe(error);
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(clear).not.toHaveBeenCalled();
+        expect(await client.cache.getCell(input)).toBeDefined();
+      },
+    );
+
+    it("preserves the broadcast error even when clearing fails", async () => {
+      const error = unknownOutPoint(input);
+      vi.spyOn(client, "sendTransactionNoCache").mockRejectedValue(error);
+      const clear = vi
+        .spyOn(client.cache, "clear")
+        .mockRejectedValue(new Error("cache unavailable"));
+
+      await expect(client.sendTransaction(tx)).rejects.toBe(error);
+      expect(clear).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not clear the cache if bookkeeping fails after broadcast", async () => {
+      const error = unknownOutPoint(input);
+      const send = vi
+        .spyOn(client, "sendTransactionNoCache")
+        .mockResolvedValue(tx.hash());
+      vi.spyOn(client.cache, "markTransactions").mockRejectedValue(error);
+      const clear = vi.spyOn(client.cache, "clear");
+
+      await expect(client.sendTransaction(tx)).rejects.toBe(error);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(clear).not.toHaveBeenCalled();
+    });
   });
 
   describe("getCell", () => {
@@ -105,6 +201,66 @@ describe("Client", () => {
       const result = await client.getCell(outPoint);
       expect(result).toBeUndefined();
     });
+  });
+
+  describe("findCellsByLock", () => {
+    it.each(["prefix", "exact"] as const)(
+      "compares default exact matching with explicit %s secondary matching",
+      async (mode) => {
+        const lock = Script.from({
+          codeHash: `0x${"11".repeat(32)}`,
+          hashType: "type",
+          args: "0xa1",
+        });
+        const type = Script.from({
+          codeHash: `0x${"22".repeat(32)}`,
+          hashType: "type",
+          args: "0xb2c3",
+        });
+        const cell = Cell.from({
+          outPoint: { txHash: `0x${"33".repeat(32)}`, index: 0 },
+          cellOutput: { capacity: 100, lock, type },
+          outputData: "0x",
+        });
+        const prefixOnly = Cell.from({
+          outPoint: { txHash: cell.outPoint.txHash, index: 1 },
+          cellOutput: {
+            capacity: 100,
+            lock,
+            type: { ...type, args: "0xb2c3d4" },
+          },
+          outputData: "0x",
+        });
+        await client.cache.markUsable(prefixOnly);
+        const page = vi
+          .spyOn(client, "findCellsPagedNoCache")
+          .mockResolvedValue({ cells: [cell], lastCursor: "0x01" });
+
+        const cells = [];
+        const matches =
+          mode === "exact"
+            ? client.findCellsByLock(lock, type)
+            : client.findCells({
+                script: lock,
+                scriptType: "lock",
+                scriptSearchMode: "exact",
+                filter: { script: type },
+              });
+        for await (const matched of matches) {
+          cells.push(matched);
+        }
+
+        expect(cells).toEqual(mode === "exact" ? [cell] : [prefixOnly, cell]);
+        expect(page).toHaveBeenCalledTimes(1);
+        const [[key, order, limit, cursor]] = page.mock.calls;
+        expect(key).toMatchObject({ script: lock, scriptSearchMode: "exact" });
+        expect(key.filter).toMatchObject({ script: type });
+        expect(key.filter?.scriptLenRange).toEqual(
+          mode === "exact" ? [35n, 36n] : undefined,
+        );
+        expect([order, limit, cursor]).toEqual([undefined, 10, undefined]);
+      },
+    );
   });
 
   describe("findCellsPaged", () => {

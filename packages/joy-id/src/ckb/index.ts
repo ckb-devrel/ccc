@@ -182,7 +182,10 @@ export class CkbSigner extends ccc.Signer {
     txLike: ccc.TransactionLike,
   ): Promise<ccc.Transaction> {
     const tx = ccc.Transaction.from(txLike);
-    await tx.addCellDepsOfKnownScripts(this.client, ccc.KnownScript.JoyId);
+    const lock = await this.client.getKnownScript(ccc.KnownScript.JoyId);
+    if ((await tx.findInputIndexByLockId(lock, this.client)) !== undefined) {
+      await tx.addCellDepInfos(this.client, lock.cellDeps);
+    }
     const position = await tx.findInputIndexByLock(
       (await this.getAddressObj()).script,
       this.client,
@@ -228,10 +231,19 @@ export class CkbSigner extends ccc.Signer {
     witness.outputType = ccc.hexFrom(unlockEntry);
 
     const cotaDeps: ccc.CellDep[] = [];
-    for await (const cell of this.client.findCellsByLock(
-      lock,
-      await ccc.Script.fromKnownScript(this.client, ccc.KnownScript.COTA, "0x"),
-    )) {
+    // CoTA cells have owner-specific type args. Filter by the CoTA type prefix.
+    for await (const cell of this.client.findCells({
+      script: lock,
+      scriptType: "lock",
+      scriptSearchMode: "exact",
+      filter: {
+        script: await ccc.Script.fromKnownScript(
+          this.client,
+          ccc.KnownScript.COTA,
+          "0x",
+        ),
+      },
+    })) {
       cotaDeps.push(
         ccc.CellDep.from({
           depType: "code",

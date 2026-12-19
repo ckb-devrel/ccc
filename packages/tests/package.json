@@ -11,7 +11,7 @@
   "scripts": {
     "lint": "eslint ./tests",
     "format": "prettier --write . && eslint --fix ./tests",
-    "test": "node ./tests/cjs.test.cjs && tsx ./tests/esm.test.mts"
+    "test": "node ./tests/cjs.test.cjs && tsx ./tests/esm.test.mts && tsx --test ./tests/prepareTransaction.test.mts"
   },
   "devDependencies": {
     "@ckb-ccc/ccc": "workspace:*",
