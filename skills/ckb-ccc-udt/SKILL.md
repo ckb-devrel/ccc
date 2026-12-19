@@ -365,7 +365,7 @@ async function transferUdt(signer: ccc.Signer, receiverAddress: string) {
 **Q: How do I find the args for a specific xUDT?**
 
 A: You can view it in CKBadger:
-1. Find the xUDT in the token inventory: [testnet](https://test-explorer.ckbccc.com/testnet/inventory/tokens) or [mainnet](https://explorer.ckbccc.com/mainnet/inventory/tokens)
+1. Find the xUDT in the token inventory: [testnet](https://explorer.ckbccc.com/testnet/inventory/tokens) or [mainnet](https://explorer.ckbccc.com/mainnet/inventory/tokens)
 2. Open the token's detail page (`/{network}/tokens/{typeHash}`), then open a transaction from its **Activities** tab
 3. Find an output Cell carrying that xUDT and copy the **Args** from its **Type** script (not its Lock script or the token's type hash)
 4. This Args value is the xUDT's args, used when constructing `ccc.Script.fromKnownScript(client, ccc.KnownScript.XUdt, args)`

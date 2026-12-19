@@ -47,7 +47,7 @@ export function getExplorerLink(addressPrefix: string) {
   const prefix =
     addressPrefix === "ckb"
       ? "https://explorer.ckbccc.com/mainnet"
-      : "https://test-explorer.ckbccc.com/testnet";
+      : "https://explorer.ckbccc.com/testnet";
 
   return {
     index: prefix,
