@@ -181,7 +181,10 @@ export class CkbSigner extends ccc.Signer {
     txLike: ccc.TransactionLike,
   ): Promise<ccc.Transaction> {
     const tx = ccc.Transaction.from(txLike);
-    await tx.addCellDepsOfKnownScripts(this.client, ccc.KnownScript.JoyId);
+    const lock = await this.client.getKnownScript(ccc.KnownScript.JoyId);
+    if ((await tx.findInputIndexByLockId(lock, this.client)) !== undefined) {
+      await tx.addCellDepInfos(this.client, lock.cellDeps);
+    }
     const position = await tx.findInputIndexByLock(
       (await this.getAddressObj()).script,
       this.client,

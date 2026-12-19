@@ -122,10 +122,12 @@ export class SignerCkb extends ccc.Signer {
     const tx = ccc.Transaction.from(txLike);
     const { script } = await this.getAddressObj();
 
-    await tx.addCellDepsOfKnownScripts(
-      this.client,
+    const lock = await this.client.getKnownScript(
       ccc.KnownScript.Secp256k1Blake160,
     );
+    if ((await tx.findInputIndexByLockId(lock, this.client)) !== undefined) {
+      await tx.addCellDepInfos(this.client, lock.cellDeps);
+    }
     await tx.prepareSighashAllWitness(script, 65, this.client);
     return tx;
   }
