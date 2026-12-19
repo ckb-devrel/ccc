@@ -340,9 +340,10 @@ describe("CoinXUdt", () => {
     });
 
     await client.cache.markUsable(cellFlags0, cellFlagsOutputType);
-    vi.spyOn(client, "findCellsOnChain").mockImplementation(
-      async function* () {},
-    );
+    vi.spyOn(client, "findCellsPaged").mockResolvedValue({
+      cells: [],
+      lastCursor: "0x",
+    });
 
     expect(await coinFlags0.calculateBalance(signer, { source: "local" })).toBe(
       ccc.numFrom(100),

@@ -102,7 +102,13 @@ export abstract class SignerNostr extends Signer {
   async prepareTransaction(txLike: TransactionLike): Promise<Transaction> {
     const tx = Transaction.from(txLike);
     const { script } = await this.getRecommendedAddressObj();
-    await tx.addCellDepsOfKnownScripts(this.client, KnownScript.NostrLock);
+    const hasNostrLockInput = await tx.findInputIndexByLockId(
+      await this.client.getKnownScript(KnownScript.NostrLock),
+      this.client,
+    );
+    if (hasNostrLockInput !== undefined) {
+      await tx.addCellDepsOfKnownScripts(this.client, KnownScript.NostrLock);
+    }
     await tx.prepareSighashAllWitness(script, 572, this.client);
     return tx;
   }

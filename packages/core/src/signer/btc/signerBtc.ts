@@ -97,7 +97,13 @@ export abstract class SignerBtc extends Signer {
   async prepareTransaction(txLike: TransactionLike): Promise<Transaction> {
     const tx = Transaction.from(txLike);
     const { script } = await this.getRecommendedAddressObj();
-    await tx.addCellDepsOfKnownScripts(this.client, KnownScript.OmniLock);
+    const hasOmniLockInput = await tx.findInputIndexByLockId(
+      await this.client.getKnownScript(KnownScript.OmniLock),
+      this.client,
+    );
+    if (hasOmniLockInput !== undefined) {
+      await tx.addCellDepsOfKnownScripts(this.client, KnownScript.OmniLock);
+    }
     await tx.prepareSighashAllWitness(script, 85, this.client);
     return tx;
   }

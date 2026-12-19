@@ -15,6 +15,87 @@
   - @ckb-ccc/type-id@0.1.17-next.0
   - @ckb-ccc/udt@0.2.17-next.0
 
+## 2.0.0-next.1
+
+### Minor Changes
+
+- feat(coin): new coin package
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ckb-ccc/core@2.0.0-next.1
+  - @ckb-ccc/coin@0.1.0-next.1
+  - @ckb-ccc/co-build@0.1.0-next.1
+  - @ckb-ccc/did-ckb@0.3.0-next.1
+  - @ckb-ccc/spore@1.6.14-next.0
+  - @ckb-ccc/ssri@0.5.0-next.1
+  - @ckb-ccc/type-id@0.1.14-next.0
+  - @ckb-ccc/udt@0.2.14-next.0
+
+## 1.4.2
+
+### Patch Changes
+
+- Updated dependencies [[`0c7c651`](https://github.com/ckb-devrel/ccc/commit/0c7c6510f5ae4d76c29d5404bb723010e11d99b2), [`5c1cbef`](https://github.com/ckb-devrel/ccc/commit/5c1cbef7b1a7d2706253f542f4c04e48235048b2)]:
+  - @ckb-ccc/core@1.25.1
+  - @ckb-ccc/did-ckb@0.2.19
+  - @ckb-ccc/molecule@0.2.2
+  - @ckb-ccc/spore@1.6.19
+  - @ckb-ccc/ssri@0.4.9
+  - @ckb-ccc/type-id@0.1.19
+  - @ckb-ccc/udt@0.2.19
+
+## 1.4.1
+
+### Patch Changes
+
+- Updated dependencies [[`f4cd47f`](https://github.com/ckb-devrel/ccc/commit/f4cd47fa3545dfef90071bbb1c4cff9b88a29de7), [`b5fef6d`](https://github.com/ckb-devrel/ccc/commit/b5fef6d5410cd922e1ac22ea42551fa4360b3a72), [`1d180e7`](https://github.com/ckb-devrel/ccc/commit/1d180e7af7fc28c954a11a5394c5f55b41724aa5), [`65ed410`](https://github.com/ckb-devrel/ccc/commit/65ed4109dbdb62390f7fc87aa4c10550735275dd), [`edcfc8b`](https://github.com/ckb-devrel/ccc/commit/edcfc8b44af964a94823de9ae4cd1e5e059179d2), [`01a609c`](https://github.com/ckb-devrel/ccc/commit/01a609c52a9791d653d53acca2f90eccec215772)]:
+  - @ckb-ccc/core@1.25.0
+  - @ckb-ccc/spore@1.6.18
+  - @ckb-ccc/did-ckb@0.2.18
+  - @ckb-ccc/molecule@0.2.1
+  - @ckb-ccc/ssri@0.4.8
+  - @ckb-ccc/type-id@0.1.18
+  - @ckb-ccc/udt@0.2.18
+
+## 1.4.0
+
+### Minor Changes
+
+- [#640](https://github.com/ckb-devrel/ccc/pull/640) [`725e33e`](https://github.com/ckb-devrel/ccc/commit/725e33eb4abb600cfc585956b78a8ae0480e27b2) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - Add runtime Molecule schemas through `Schema.from`, accepting a single input or a flat array of schema strings and existing schemas. Construct custom codec collections with `new Schema(record)`. Resolve dependencies together and access codecs through `Schema.get<Encodable, Decoded, Context>()`, with `unknown` defaults and explicit caller-supplied value types. Include schema validation without a generated parser or implicit numeric type-name conversions.
+
+### Patch Changes
+
+- Updated dependencies [[`3a465c6`](https://github.com/ckb-devrel/ccc/commit/3a465c6a6f609d7a1cc0f51f50ff1e5c6e920dea), [`725e33e`](https://github.com/ckb-devrel/ccc/commit/725e33eb4abb600cfc585956b78a8ae0480e27b2)]:
+  - @ckb-ccc/core@1.24.0
+  - @ckb-ccc/molecule@0.2.0
+  - @ckb-ccc/did-ckb@0.2.17
+  - @ckb-ccc/spore@1.6.17
+  - @ckb-ccc/ssri@0.4.7
+  - @ckb-ccc/type-id@0.1.17
+  - @ckb-ccc/udt@0.2.17
+
+## 1.4.0-next.0
+### Minor Changes
+
+
+
+- [#415](https://github.com/ckb-devrel/ccc/pull/415) [`a2d877f`](https://github.com/ckb-devrel/ccc/commit/a2d877fb7a4dd868062a7681291ae011c080d4ce) Thanks [@Hanssen0](https://github.com/Hanssen0)! - feat(coin): new coin package
+
+
+### Patch Changes
+
+- Updated dependencies [[`584a1eb`](https://github.com/ckb-devrel/ccc/commit/584a1ebeeb083904e5c2851208bc8491914b3d34), [`a2d877f`](https://github.com/ckb-devrel/ccc/commit/a2d877fb7a4dd868062a7681291ae011c080d4ce), [`81ca371`](https://github.com/ckb-devrel/ccc/commit/81ca3713edd3c74968e391e48e9a36978435c45f), [`67b0d05`](https://github.com/ckb-devrel/ccc/commit/67b0d054b3d59e9679eba39630775240314850aa), [`3dd2aea`](https://github.com/ckb-devrel/ccc/commit/3dd2aea90ce235fdcc1b0b3d1e4282391ea944fe), [`5ebe6b6`](https://github.com/ckb-devrel/ccc/commit/5ebe6b61e2823cbb6fdbf776bdb16ef4ab83b2f6), [`81ca371`](https://github.com/ckb-devrel/ccc/commit/81ca3713edd3c74968e391e48e9a36978435c45f), [`ec643ac`](https://github.com/ckb-devrel/ccc/commit/ec643ac6bbfeacd3e444ccf5970ea070a30fce8f), [`23110d2`](https://github.com/ckb-devrel/ccc/commit/23110d2f0c90ccaf334bd4736c3e374d07913d72), [`2a8f542`](https://github.com/ckb-devrel/ccc/commit/2a8f542ac2aa1f117991d5737a64da90ef3b138a), [`5e1f8d2`](https://github.com/ckb-devrel/ccc/commit/5e1f8d2d3e6ee26002e323ff0bcd1fcf54240f0b), [`a88edee`](https://github.com/ckb-devrel/ccc/commit/a88edee5487caf50831d60a9333b85634f83eb97)]:
+  - @ckb-ccc/core@2.0.0-next.0
+  - @ckb-ccc/coin@0.1.0-next.0
+  - @ckb-ccc/co-build@0.1.0-next.0
+  - @ckb-ccc/did-ckb@0.3.0-next.0
+  - @ckb-ccc/spore@1.6.7-next.0
+  - @ckb-ccc/ssri@0.3.7-next.0
+  - @ckb-ccc/type-id@0.1.7-next.0
+  - @ckb-ccc/udt@0.2.7-next.0
+
 ## 1.3.16
 
 ### Patch Changes
@@ -50,24 +131,6 @@
   - @ckb-ccc/ssri@0.4.4
   - @ckb-ccc/type-id@0.1.14
   - @ckb-ccc/udt@0.2.14
-
-## 2.0.0-next.1
-
-### Minor Changes
-
-- feat(coin): new coin package
-
-### Patch Changes
-
-- Updated dependencies []:
-  - @ckb-ccc/core@2.0.0-next.1
-  - @ckb-ccc/coin@0.1.0-next.1
-  - @ckb-ccc/co-build@0.1.0-next.1
-  - @ckb-ccc/did-ckb@0.3.0-next.1
-  - @ckb-ccc/spore@1.6.14-next.0
-  - @ckb-ccc/ssri@0.5.0-next.1
-  - @ckb-ccc/type-id@0.1.14-next.0
-  - @ckb-ccc/udt@0.2.14-next.0
 
 ## 1.3.13
 
@@ -140,26 +203,6 @@
   - @ckb-ccc/ssri@0.3.8
   - @ckb-ccc/type-id@0.1.8
   - @ckb-ccc/udt@0.2.8
-
-## 1.4.0-next.0
-### Minor Changes
-
-
-
-- [#415](https://github.com/ckb-devrel/ccc/pull/415) [`a2d877f`](https://github.com/ckb-devrel/ccc/commit/a2d877fb7a4dd868062a7681291ae011c080d4ce) Thanks [@Hanssen0](https://github.com/Hanssen0)! - feat(coin): new coin package
-
-
-### Patch Changes
-
-- Updated dependencies [[`584a1eb`](https://github.com/ckb-devrel/ccc/commit/584a1ebeeb083904e5c2851208bc8491914b3d34), [`a2d877f`](https://github.com/ckb-devrel/ccc/commit/a2d877fb7a4dd868062a7681291ae011c080d4ce), [`81ca371`](https://github.com/ckb-devrel/ccc/commit/81ca3713edd3c74968e391e48e9a36978435c45f), [`67b0d05`](https://github.com/ckb-devrel/ccc/commit/67b0d054b3d59e9679eba39630775240314850aa), [`3dd2aea`](https://github.com/ckb-devrel/ccc/commit/3dd2aea90ce235fdcc1b0b3d1e4282391ea944fe), [`5ebe6b6`](https://github.com/ckb-devrel/ccc/commit/5ebe6b61e2823cbb6fdbf776bdb16ef4ab83b2f6), [`81ca371`](https://github.com/ckb-devrel/ccc/commit/81ca3713edd3c74968e391e48e9a36978435c45f), [`ec643ac`](https://github.com/ckb-devrel/ccc/commit/ec643ac6bbfeacd3e444ccf5970ea070a30fce8f), [`23110d2`](https://github.com/ckb-devrel/ccc/commit/23110d2f0c90ccaf334bd4736c3e374d07913d72), [`2a8f542`](https://github.com/ckb-devrel/ccc/commit/2a8f542ac2aa1f117991d5737a64da90ef3b138a), [`5e1f8d2`](https://github.com/ckb-devrel/ccc/commit/5e1f8d2d3e6ee26002e323ff0bcd1fcf54240f0b), [`a88edee`](https://github.com/ckb-devrel/ccc/commit/a88edee5487caf50831d60a9333b85634f83eb97)]:
-  - @ckb-ccc/core@2.0.0-next.0
-  - @ckb-ccc/coin@0.1.0-next.0
-  - @ckb-ccc/co-build@0.1.0-next.0
-  - @ckb-ccc/did-ckb@0.3.0-next.0
-  - @ckb-ccc/spore@1.6.7-next.0
-  - @ckb-ccc/ssri@0.3.7-next.0
-  - @ckb-ccc/type-id@0.1.7-next.0
-  - @ckb-ccc/udt@0.2.7-next.0
 
 ## 1.3.7
 ### Patch Changes

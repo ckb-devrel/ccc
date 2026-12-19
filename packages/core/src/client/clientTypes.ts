@@ -172,6 +172,16 @@ export class ClientIndexerSearchKeyFilter {
     public blockRange: [Num, Num] | undefined,
   ) {}
 
+  /**
+   * Match the opposite script exactly without changing the primary search mode.
+   * The indexer matches secondary scripts by prefix, so also pin their byte size.
+   */
+  static exactScript(scriptLike: ScriptLike): ClientIndexerSearchKeyFilterLike {
+    const script = Script.from(scriptLike);
+    const size = script.occupiedSize;
+    return { script, scriptLenRange: [size, size + 1] };
+  }
+
   static from(
     filterLike: ClientIndexerSearchKeyFilterLike,
   ): ClientIndexerSearchKeyFilter {

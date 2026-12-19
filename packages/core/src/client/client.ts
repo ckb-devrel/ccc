@@ -27,10 +27,12 @@ import {
   ClientFindTransactionsGroupedResponse,
   ClientFindTransactionsResponse,
   ClientIndexerSearchKey,
+  ClientIndexerSearchKeyFilter,
   ClientIndexerSearchKeyLike,
   ClientIndexerSearchKeyTransactionLike,
   ClientTransactionResponse,
   ErrorClientMaxFeeRateExceeded,
+  ErrorClientResolveUnknown,
   ErrorClientWaitTransactionTimeout,
   OutputsValidator,
   ScriptInfo,
@@ -523,7 +525,7 @@ export abstract class Client {
    * Find cells by lock script, optionally filtered by type script.
    *
    * @param lock - The lock script to search by.
-   * @param type - Optional type script filter.
+   * @param type - Optional exact type script filter.
    * @param withData - Whether to include cell data (default: true).
    * @param order - Sort order by block number ("asc" or "desc").
    * @param limit - Page size for each RPC call (default: 10).
@@ -564,9 +566,9 @@ export abstract class Client {
         script: lock,
         scriptType: "lock",
         scriptSearchMode: "exact",
-        filter: {
-          script: type,
-        },
+        filter: type
+          ? ClientIndexerSearchKeyFilter.exactScript(type)
+          : undefined,
         withData,
       },
       order,
@@ -937,6 +939,9 @@ export abstract class Client {
   /**
    * Send a signed transaction to the CKB network.
    * Validates the fee rate against the maximum before sending.
+   * If broadcasting rejects an input as an unknown outpoint, clears the client
+   * cache, including local pending-transaction records and spend exclusions.
+   * The original error is rethrown without retrying the transaction.
    *
    * @param transaction - The transaction to send.
    * @param validator - Optional outputs validator ("passthrough" or "well_known_scripts_only").
@@ -977,7 +982,23 @@ export abstract class Client {
       throw new ErrorClientMaxFeeRateExceeded(maxFeeRate, feeRate);
     }
 
-    const txHash = await this.sendTransactionNoCache(tx, validator);
+    const txHash = await this.sendTransactionNoCache(tx, validator).catch(
+      async (error: unknown) => {
+        if (
+          error instanceof ErrorClientResolveUnknown &&
+          tx.inputs.some(({ previousOutput }) =>
+            previousOutput.eq(error.outPoint),
+          )
+        ) {
+          try {
+            await this.cache.clear();
+          } catch {
+            // Cache cleanup must not mask the original broadcast error.
+          }
+        }
+        throw error;
+      },
+    );
 
     await this.cache.markTransactions(tx);
     return txHash;

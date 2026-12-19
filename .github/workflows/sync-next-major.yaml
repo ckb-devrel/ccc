@@ -1,0 +1,151 @@
+name: Prepare master to next-major sync
+
+on: workflow_dispatch
+
+concurrency: ccc-sync-master-next-major
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      commit: ${{ steps.sync.outputs.commit }}
+      conflicts: ${{ steps.sync.outputs.conflicts }}
+      base: ${{ steps.refs.outputs.base }}
+      source: ${{ steps.refs.outputs.source }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - uses: pnpm/action-setup@v6
+      - name: Test release-sync policy
+        run: python3 .github/scripts/test-sync-next-major.py
+      - name: Pin both refs before merging
+        id: refs
+        run: |
+          git fetch origin \
+            +refs/heads/master:refs/remotes/origin/master \
+            +refs/heads/next-major:refs/remotes/origin/next-major
+          {
+            echo "base=$(git rev-parse refs/remotes/origin/next-major)"
+            echo "source=$(git rev-parse refs/remotes/origin/master)"
+          } >> "$GITHUB_OUTPUT"
+      - name: Prepare and validate the candidate (no write credentials)
+        id: sync
+        env:
+          BASE: ${{ steps.refs.outputs.base }}
+          SOURCE: ${{ steps.refs.outputs.source }}
+        run: |
+          set -o pipefail
+          python3 .github/scripts/sync-next-major.py --report-conflicts --next "$BASE" --master "$SOURCE" 2>&1 |
+            tee -a "$GITHUB_STEP_SUMMARY"
+
+  open-pr:
+    if: github.repository == 'ckb-devrel/ccc' && needs.prepare.outputs.commit != ''
+    needs: prepare
+    environment: ccc-sync-pr
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Regenerate and verify the prepared result (no package commands)
+        env:
+          CANDIDATE: ${{ needs.prepare.outputs.commit }}
+          CONFLICTS: ${{ needs.prepare.outputs.conflicts }}
+          BASE: ${{ needs.prepare.outputs.base }}
+          SOURCE: ${{ needs.prepare.outputs.source }}
+        run: |
+          set -euo pipefail
+          git fetch origin \
+            +refs/heads/master:refs/remotes/origin/master \
+            +refs/heads/next-major:refs/remotes/origin/next-major
+          test "$(git rev-parse refs/remotes/origin/next-major)" = "$BASE"
+          test "$(git rev-parse refs/remotes/origin/master)" = "$SOURCE"
+          actual=$(mktemp)
+          trap 'rm -f "$actual"' EXIT
+          GITHUB_OUTPUT="$actual" python3 .github/scripts/sync-next-major.py --prepare-only --report-conflicts --next "$BASE" --master "$SOURCE"
+          expected=$(printf 'commit=%s\n' "$CANDIDATE")
+          if [[ -n "$CONFLICTS" ]]; then
+            expected+=$'\n'"conflicts=$CONFLICTS"
+          fi
+          test "$(cat "$actual")" = "$expected"
+          test "$(git rev-list --parents -1 "$CANDIDATE")" = "$CANDIDATE $BASE $SOURCE"
+      # Use an approved GitHub App installation token or narrowly scoped bot
+      # credential. GITHUB_TOKEN-created PRs cannot be assumed to run normal CI.
+      - name: Open or update the dedicated draft PR (never merge)
+        env:
+          GH_TOKEN: ${{ secrets.CCC_SYNC_PR_TOKEN }}
+          HEAD_SHA: ${{ needs.prepare.outputs.commit }}
+          CONFLICTS: ${{ needs.prepare.outputs.conflicts }}
+          BASE: ${{ needs.prepare.outputs.base }}
+          SOURCE: ${{ needs.prepare.outputs.source }}
+        run: |
+          set -euo pipefail
+          [[ -n "$GH_TOKEN" ]] || { echo "No CCC_SYNC_PR_TOKEN configured."; exit 1; }
+          gh auth setup-git --hostname github.com
+          branch=sync-master-next-major
+          ref="refs/heads/$branch"
+          remote=$(git ls-remote origin "$ref" | cut -f1)
+          existing=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" \
+            -f state=open -f head="${GITHUB_REPOSITORY_OWNER}:$branch")
+          existing=$(jq -c --arg repo "$GITHUB_REPOSITORY" --arg branch "$branch" \
+            '[.[] | select(.head.repo.full_name == $repo and .head.ref == $branch)]' <<< "$existing")
+          case "$(jq length <<< "$existing")" in
+            0) number= ;;
+            1)
+              test "$(jq -r '.[0].base.ref' <<< "$existing")" = next-major
+              test "$(jq -r '.[0].head.sha' <<< "$existing")" = "$remote"
+              number=$(jq -r '.[0].number' <<< "$existing")
+              ;;
+            *) echo "Multiple open PRs use the dedicated sync branch."; exit 1 ;;
+          esac
+
+          title="chore: merge master into next-major"
+          body=$(mktemp)
+          trap 'rm -f "$body"' EXIT
+          {
+            printf 'Master: `%s`\n\nNext-major: `%s`\n\n' "$SOURCE" "$BASE"
+            if [[ -n "$CONFLICTS" ]]; then
+              title="chore: merge master into next-major (conflicts)"
+              printf '**Manual conflict resolution required.** This unvalidated draft contains the actual two-parent merge, including all automatic resolutions and any conflict markers Git wrote. Do not mark it ready or merge it until the conflicts are resolved and normal CI passes.\n\n'
+              printf 'Conflicting files:\n\n'
+              jq -r '.[] | "    " + tojson' <<< "$CONFLICTS"
+              printf '\nFetch the draft branch, fix the files above in place, and commit your fixes. You can push back to the draft, or use a new branch and open a replacement PR into next-major. No need to rerun the merge. Review version and changeset decisions if release metadata conflicted, and run normal CI. A new workflow run can replace this branch, including hand edits.\n'
+            else
+              printf 'Validated the next Changesets plan and, where releases are scheduled, packed internal workspace dependencies. Review and normal CI are required; preserve both merge parents.\n'
+            fi
+          } > "$body"
+
+          check_live_refs() {
+            test "$(git ls-remote origin refs/heads/master | cut -f1)" = "$SOURCE"
+            test "$(git ls-remote origin refs/heads/next-major | cut -f1)" = "$BASE"
+          }
+          check_live_refs
+          if [[ -n "$number" && "$(jq -r '.[0].draft' <<< "$existing")" != true ]]; then
+            gh pr ready "$number" --undo --repo "$GITHUB_REPOSITORY"
+          fi
+          # The fixed branch is workflow-owned and may contain hand edits.
+          # Compare-and-swap prevents overwriting edits made after our read.
+          if [[ "$remote" != "$HEAD_SHA" ]]; then
+            git push --force-with-lease="$ref:$remote" origin "$HEAD_SHA:$ref"
+          fi
+          check_live_refs
+          test "$(git ls-remote origin "$ref" | cut -f1)" = "$HEAD_SHA"
+          if [[ -n "$number" ]]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/pulls/$number" \
+              -f title="$title" -F body=@"$body" --jq .html_url
+          else
+            gh pr create --repo "$GITHUB_REPOSITORY" --draft --base next-major --head "$branch" \
+              --title "$title" --body-file "$body"
+          fi
