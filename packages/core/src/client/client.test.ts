@@ -5,6 +5,7 @@ import { ClientCacheMemory } from "./cache/memory";
 import { ClientPublicTestnet } from "./clientPublicTestnet";
 import {
   ClientTransactionResponse,
+  ErrorClientResolveUnknown,
   ErrorClientVerification,
 } from "./clientTypes";
 
@@ -24,6 +25,101 @@ describe("Client", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  describe("sendTransaction", () => {
+    const input = OutPoint.from({
+      txHash: `0x${"1".repeat(64)}`,
+      index: 0,
+    });
+    const dep = OutPoint.from({ txHash: input.txHash, index: 1 });
+    const lock = Script.from({
+      codeHash: `0x${"0".repeat(64)}`,
+      hashType: "type",
+      args: "0x",
+    });
+    let tx: Transaction;
+
+    function unknownOutPoint(outPoint: OutPoint) {
+      return new ErrorClientResolveUnknown({ data: "" }, outPoint);
+    }
+
+    beforeEach(async () => {
+      tx = Transaction.from({
+        inputs: [{ previousOutput: input }],
+        cellDeps: [{ outPoint: dep, depType: "code" }],
+        outputs: [{ capacity: 9_999_999_000n, lock }],
+      });
+      await client.cache.markUsable({
+        outPoint: input,
+        cellOutput: { capacity: 10_000_000_000n, lock },
+        outputData: "0x",
+      });
+    });
+
+    it("clears stale local spends after a rejected input without resending", async () => {
+      const spent = OutPoint.from({ txHash: input.txHash, index: 2 });
+      const abandoned = Transaction.from({
+        inputs: [{ previousOutput: spent }],
+        outputs: [{ capacity: 10_000_000_000n, lock }],
+      });
+      await client.cache.markTransactions(abandoned);
+      expect(await client.cache.isUnusable(spent)).toBe(true);
+
+      const error = unknownOutPoint(input);
+      const send = vi
+        .spyOn(client, "sendTransactionNoCache")
+        .mockRejectedValue(error);
+      const mark = vi.spyOn(client.cache, "markTransactions");
+
+      await expect(client.sendTransaction(tx)).rejects.toBe(error);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(mark).not.toHaveBeenCalled();
+      expect(await client.cache.getCell(input)).toBeUndefined();
+      expect(await client.cache.isUnusable(spent)).toBe(false);
+      expect(
+        await client.cache.getTransactionResponse(abandoned.hash()),
+      ).toBeUndefined();
+    });
+
+    it.each([unknownOutPoint(dep), new Error("transport timeout")])(
+      "keeps the cache on an unrelated rejection: %s",
+      async (error) => {
+        const send = vi
+          .spyOn(client, "sendTransactionNoCache")
+          .mockRejectedValue(error);
+        const clear = vi.spyOn(client.cache, "clear");
+
+        await expect(client.sendTransaction(tx)).rejects.toBe(error);
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(clear).not.toHaveBeenCalled();
+        expect(await client.cache.getCell(input)).toBeDefined();
+      },
+    );
+
+    it("preserves the broadcast error even when clearing fails", async () => {
+      const error = unknownOutPoint(input);
+      vi.spyOn(client, "sendTransactionNoCache").mockRejectedValue(error);
+      const clear = vi
+        .spyOn(client.cache, "clear")
+        .mockRejectedValue(new Error("cache unavailable"));
+
+      await expect(client.sendTransaction(tx)).rejects.toBe(error);
+      expect(clear).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not clear the cache if bookkeeping fails after broadcast", async () => {
+      const error = unknownOutPoint(input);
+      const send = vi
+        .spyOn(client, "sendTransactionNoCache")
+        .mockResolvedValue(tx.hash());
+      vi.spyOn(client.cache, "markTransactions").mockRejectedValue(error);
+      const clear = vi.spyOn(client.cache, "clear");
+
+      await expect(client.sendTransaction(tx)).rejects.toBe(error);
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(clear).not.toHaveBeenCalled();
+    });
   });
 
   describe("getCell", () => {
