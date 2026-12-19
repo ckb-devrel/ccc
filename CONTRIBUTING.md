@@ -173,13 +173,15 @@ only to files rewritten by the sync; cleanly merged files are kept as-is.
 A frozen install, Changesets simulation, and inspection of packed workspace
 dependencies validate the candidate; normal CI still runs on the PR.
 
-Before enabling the workflow, create the `ccc-sync-pr` environment, limit
-deployments to the default branch, and store `CCC_SYNC_PR_TOKEN` there only,
-not as a repository- or organization-wide secret. Scope the credential to this
-repository with contents and pull requests write access, and let it trigger
-normal pull request CI. Manual dispatch is the approval to open or update the
-draft; do not configure required reviewers for this environment if the draft
-should open without a second approval. Local checks need no write credential.
+The `open-pr` job uses the built-in `GITHUB_TOKEN` with contents and pull
+requests write access; no custom secret is needed. GitHub must allow
+**Allow GitHub Actions to create and approve pull requests** in the repository
+or organization Actions settings. The workflow only opens or updates a draft;
+it never approves or merges it. Manual dispatch is the approval to open or
+update the draft; required reviewers on the `ccc-sync-pr` environment would
+add a separate approval. GitHub puts CI triggered by an open or update from
+the built-in token in an approval-required state. Use **Approve workflows to
+run** when the draft is ready for CI. Local checks need no write credential.
 
 The draft job reconstructs the exact validated merge from the pinned refs
 without package commands or a stored artifact. If the refs move, run again.

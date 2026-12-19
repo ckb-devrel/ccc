@@ -52,6 +52,9 @@ jobs:
     if: github.repository == 'ckb-devrel/ccc' && needs.prepare.outputs.commit != ''
     needs: prepare
     environment: ccc-sync-pr
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -81,18 +84,16 @@ jobs:
           fi
           test "$(cat "$actual")" = "$expected"
           test "$(git rev-list --parents -1 "$CANDIDATE")" = "$CANDIDATE $BASE $SOURCE"
-      # Use an approved GitHub App installation token or narrowly scoped bot
-      # credential. GITHUB_TOKEN-created PRs cannot be assumed to run normal CI.
+      # PR-triggered CI from this token waits for maintainer approval.
       - name: Open or update the dedicated draft PR (never merge)
         env:
-          GH_TOKEN: ${{ secrets.CCC_SYNC_PR_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ needs.prepare.outputs.commit }}
           CONFLICTS: ${{ needs.prepare.outputs.conflicts }}
           BASE: ${{ needs.prepare.outputs.base }}
           SOURCE: ${{ needs.prepare.outputs.source }}
         run: |
           set -euo pipefail
-          [[ -n "$GH_TOKEN" ]] || { echo "No CCC_SYNC_PR_TOKEN configured."; exit 1; }
           gh auth setup-git --hostname github.com
           branch=sync-master-next-major
           ref="refs/heads/$branch"
