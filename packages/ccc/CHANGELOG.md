@@ -1,5 +1,20 @@
 # @ckb-ccc/ccc
 
+## 1.3.10
+
+### Patch Changes
+
+- Updated dependencies [[`cebea71`](https://github.com/ckb-devrel/ccc/commit/cebea7130451d7d27d12c04f693af7e6901ec393)]:
+  - @ckb-ccc/joy-id@1.2.10
+  - @ckb-ccc/rei@1.1.19
+  - @ckb-ccc/utxo-global@1.2.10
+  - @ckb-ccc/eip6963@1.1.19
+  - @ckb-ccc/nip07@1.1.19
+  - @ckb-ccc/okx@1.2.10
+  - @ckb-ccc/shell@1.4.2
+  - @ckb-ccc/uni-sat@1.2.10
+  - @ckb-ccc/xverse@1.2.10
+
 ## 1.3.9
 
 ### Patch Changes

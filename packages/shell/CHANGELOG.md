@@ -1,5 +1,18 @@
 # @ckb-ccc/shell
 
+## 1.4.2
+
+### Patch Changes
+
+- Updated dependencies [[`0c7c651`](https://github.com/ckb-devrel/ccc/commit/0c7c6510f5ae4d76c29d5404bb723010e11d99b2), [`5c1cbef`](https://github.com/ckb-devrel/ccc/commit/5c1cbef7b1a7d2706253f542f4c04e48235048b2)]:
+  - @ckb-ccc/core@1.25.1
+  - @ckb-ccc/did-ckb@0.2.19
+  - @ckb-ccc/molecule@0.2.2
+  - @ckb-ccc/spore@1.6.19
+  - @ckb-ccc/ssri@0.4.9
+  - @ckb-ccc/type-id@0.1.19
+  - @ckb-ccc/udt@0.2.19
+
 ## 1.4.1
 
 ### Patch Changes

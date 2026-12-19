@@ -1,5 +1,13 @@
 # @ckb-ccc/connector
 
+## 2.4.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ckb-ccc/libp2p@0.3.6
+  - @ckb-ccc/ccc@1.3.10
+
 ## 2.4.2
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @ckb-ccc/joy-id
 
+## 1.2.10
+
+### Patch Changes
+
+- [#686](https://github.com/ckb-devrel/ccc/pull/686) [`cebea71`](https://github.com/ckb-devrel/ccc/commit/cebea7130451d7d27d12c04f693af7e6901ec393) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - JoyID, Rei, and UTXO Global signers now add their lock dependencies only when the transaction contains an input with the corresponding lock script ID. Witness preparation still requires a full lock match.
+- Updated dependencies [[`0c7c651`](https://github.com/ckb-devrel/ccc/commit/0c7c6510f5ae4d76c29d5404bb723010e11d99b2), [`5c1cbef`](https://github.com/ckb-devrel/ccc/commit/5c1cbef7b1a7d2706253f542f4c04e48235048b2)]:
+  - @ckb-ccc/core@1.25.1
+
 ## 1.2.9
 
 ### Patch Changes

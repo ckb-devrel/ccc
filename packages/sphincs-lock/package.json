@@ -1,6 +1,6 @@
 {
   "name": "@ckb-ccc/sphincs-lock",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Optional CCC adapter for the deployed CKB SPHINCS+ lock",
   "license": "MIT",
   "private": false,

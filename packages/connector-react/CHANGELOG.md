@@ -1,5 +1,12 @@
 # @ckb-ccc/connector-react
 
+## 2.3.3
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @ckb-ccc/connector@2.4.3
+
 ## 2.3.2
 
 ### Patch Changes
