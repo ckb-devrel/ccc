@@ -221,6 +221,8 @@ for await (const { spore } of findSporesBySigner({
 | `findSporeClusters(params)`         | Query Clusters by lock              |
 | `findSporeClustersBySigner(params)` | Query Clusters owned by a signer    |
 
+When given an owner lock, `findSpores` and `findSporeClusters` match the full lock script exactly. Use the lower-level `findCells` when you need an owner-lock prefix query.
+
 ## Troubleshooting
 
 **`createSpore` fails with "not enough capacity"**

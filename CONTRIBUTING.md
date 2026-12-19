@@ -144,3 +144,58 @@ To fix a wrong translation, edit the value in the locale file directly; never re
 ### Publishing a Canary Release (for maintainers)
 
 Maintainers can publish a canary release to npm by commenting `/canary` on a pull request. This will trigger a workflow that builds and publishes a new version to npm with the `canary` tag.
+
+### Synchronizing master into next-major (for maintainers)
+
+Run **Prepare master to next-major sync** from the default branch. It prepares
+a draft PR; there is no separate dry-run option in Actions. To validate without
+writing to GitHub, fetch both branches and run locally:
+
+```sh
+python3 .github/scripts/sync-next-major.py \
+  --next "$(git rev-parse origin/next-major)" \
+  --master "$(git rev-parse origin/master)"
+```
+
+The script leaves the checkout unchanged and reports the candidate SHA or
+the files needing manual resolution. Use the repository's pinned pnpm.
+It preserves the target's `next` prerelease mode, keeps both changelog histories,
+and takes the higher SemVer for matching packages without choosing either
+side's non-version manifest edits. If a public package adopts a stable
+version, it adds one coordinated patch changeset for every public package.
+Otherwise, it adds a patch changeset for packages that import a new stable
+release's contents while keeping their higher next version. The dry run
+verifies that Changesets actually schedules all those packages.
+Source conflicts, overlapping dependency edits, and lockfile conflicts
+need manual resolution: the automation never floats or guesses a dependency.
+A blocked run lists the files in the Actions summary. Whitespace checks apply
+only to files rewritten by the sync; cleanly merged files are kept as-is.
+A frozen install, Changesets simulation, and inspection of packed workspace
+dependencies validate the candidate; normal CI still runs on the PR.
+
+Before enabling the workflow, create the `ccc-sync-pr` environment, limit
+deployments to the default branch, and store `CCC_SYNC_PR_TOKEN` there only,
+not as a repository- or organization-wide secret. Scope the credential to this
+repository with contents and pull requests write access, and let it trigger
+normal pull request CI. Manual dispatch is the approval to open or update the
+draft; do not configure required reviewers for this environment if the draft
+should open without a second approval. Local checks need no write credential.
+
+The draft job reconstructs the exact validated merge from the pinned refs
+without package commands or a stored artifact. If the refs move, run again.
+When conflicts remain, the draft contains the actual two-parent merge:
+automatically merged changes plus the conflict markers Git wrote. The PR
+body lists every unresolved path, including binary or structural conflicts
+that have no text markers. Release validation is skipped; if a package
+manifest or the Changesets config conflicts, finish the release changeset
+after resolving it. An unrelated validation failure stops the run without
+updating the PR.
+
+The workflow reuses the open draft from the dedicated `sync-master-next-major`
+branch. Each run can replace that branch, including manual fixes; it aborts
+if the branch changes during the update. To resolve a conflict, fetch the draft
+branch, fix the listed files, and commit the fixes. No need to redo the merge.
+Push to the draft or use a new branch and open a replacement PR into
+`next-major` to keep your edits separate from automation. Run normal CI
+before review and use **Create a merge commit** to preserve both histories.
+The workflow never merges or publishes packages.
