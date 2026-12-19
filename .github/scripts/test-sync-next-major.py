@@ -53,11 +53,11 @@ class SyncTest(unittest.TestCase):
     def switch(self):
         self.git("checkout", "--detach", self.common)
 
-    def run_sync(self, next_sha, stable_sha, fail=None, *, env=None):
+    def run_sync(self, next_sha, stable_sha, fail=None, *, env=None, extra=()):
         before = self.git("rev-parse", "HEAD")
         result = subprocess.run(
             [sys.executable, str(SCRIPT), "--prepare-only", "--next", next_sha,
-             "--master", stable_sha], cwd=self.repo, text=True, capture_output=True, env=env
+             "--master", stable_sha, *extra], cwd=self.repo, text=True, capture_output=True, env=env
         )
         self.assertEqual(self.git("rev-parse", "HEAD"), before)
         self.assertEqual(self.git("status", "--porcelain"), "")
@@ -93,6 +93,52 @@ class SyncTest(unittest.TestCase):
         candidate = self.run_sync(next_sha, stable_sha, env=env)
         self.assertEqual(self.git("show", "-s", "--format=%an/%cn", candidate),
                          "CCC Release Sync/CCC Release Sync")
+
+    def test_lockfile_repair_and_replay_preserve_source_conflicts(self):
+        self.write("package.json", '{"packageManager":"pnpm@11.8.0"}\n')
+        self.write("pnpm-lock.yaml", "next lock\n")
+        self.write("source.ts", "next source\n")
+        next_sha = self.commit("next")
+        self.switch()
+        self.write("package.json", '{"packageManager":"pnpm@11.8.0"}\n')
+        self.write("pnpm-lock.yaml", "stable lock\n")
+        self.write("source.ts", "stable source\n")
+        stable_sha = self.commit("master")
+
+        with tempfile.TemporaryDirectory() as directory:
+            fixture = Path(directory)
+            pnpm = fixture / "pnpm"
+            pnpm.write_text("""#!/bin/sh
+set -eu
+if [ "$1" = --version ]; then
+  printf '%s\n' 11.8.0
+  exit 0
+fi
+test "$1" = install && test "$2" = --lockfile-only
+test "$4" = --ignore-scripts && test "$5" = --ignore-pnpmfile
+if [ "$3" = --no-frozen-lockfile ]; then
+  printf '%s\n' 'lockfileVersion: 9.0' > pnpm-lock.yaml
+  exit "${SMOKE_PNPM_EXIT:-0}"
+fi
+test "$3" = --frozen-lockfile
+test "$(cat pnpm-lock.yaml)" = 'lockfileVersion: 9.0'
+""")
+            pnpm.chmod(0o755)
+            env = {**os.environ, "PATH": f"{directory}{os.pathsep}{os.environ['PATH']}"}
+            artifact = fixture / "pnpm-lock.yaml"
+            opt = ("--report-conflicts", "--repair-lockfile", str(artifact))
+            failed = self.run_sync(next_sha, stable_sha, env={**env, "SMOKE_PNPM_EXIT": "1"}, extra=opt)
+            self.assertFalse(artifact.exists())
+            self.assertIn("<<<<<<<", self.git("show", f"{failed}:pnpm-lock.yaml"))
+
+            prepared = self.run_sync(next_sha, stable_sha, env=env, extra=opt)
+            self.assertEqual(artifact.read_text(), "lockfileVersion: 9.0\n")
+            self.assertEqual(self.git("show", f"{prepared}:pnpm-lock.yaml"), "lockfileVersion: 9.0")
+            self.assertIn("<<<<<<<", self.git("show", f"{prepared}:source.ts"))
+            pnpm.write_text("#!/bin/sh\nexit 1\n")
+            replay = self.run_sync(next_sha, stable_sha, env=env,
+                                   extra=("--report-conflicts", "--replay-lockfile", str(artifact)))
+            self.assertEqual(replay, prepared)
 
     def test_merge_manifest_changelogs_release_and_duplicate(self):
         self.package("a", "1.1.0-next.11", license="Apache-2.0")

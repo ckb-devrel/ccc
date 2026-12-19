@@ -2,6 +2,7 @@
 """Build a local, two-parent CCC release-sync candidate. Never push or publish."""
 
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -29,9 +30,9 @@ def write_output(key, value):
             print(f"{key}={value}", file=file)
 
 
-def run(*args, cwd=None, check=True, env=None):
+def run(*args, cwd=None, check=True, env=None, timeout=None):
     process = subprocess.run(
-        args, cwd=cwd, env=env, text=True, capture_output=True, check=False
+        args, cwd=cwd, env=env, text=True, capture_output=True, check=False, timeout=timeout
     )
     if check and process.returncode:
         # Keep GitHub output/workflow commands out of subprocess-controlled text.
@@ -152,7 +153,54 @@ def check_staged(generated):
     raise Blocked(f"staged diff check failed:\n{check.stdout}{check.stderr}")
 
 
-def prepare(base, stable, *, keep_conflicts=False):
+def resolve_lockfile(blocked, repair_output, replay_input):
+    lock = Path("pnpm-lock.yaml")
+    dependency_inputs = {"package.json", "pnpm-workspace.yaml", ".npmrc"}
+    can_repair = str(lock) in blocked and lock.is_file() and not lock.is_symlink() and not any(
+        Path(name).name in dependency_inputs or ".pnpmfile" in Path(name).name
+        or name.endswith(".patch") for name in blocked
+    )
+    if not can_repair:
+        if replay_input is not None:
+            raise Blocked("unexpected repaired lockfile for this candidate")
+        return None
+    if repair_output is None and replay_input is None:
+        return None
+
+    original = lock.read_bytes()
+    try:
+        if replay_input is not None:
+            lock.write_bytes(replay_input.read_bytes())
+        else:
+            env = {key: value for key, value in os.environ.items()
+                   if key not in {"GITHUB_ENV", "GITHUB_OUTPUT", "GITHUB_PATH", "GITHUB_STATE",
+                                  "GITHUB_STEP_SUMMARY", "GH_TOKEN", "GITHUB_TOKEN"}}
+            pinned = read_json(Path("package.json"))["packageManager"]
+            if pinned != "pnpm@" + run("pnpm", "--version", env=env, timeout=30).stdout.strip():
+                raise Blocked(f"use the lockfile's pinned package manager ({pinned})")
+            for lock_mode in ("--no-frozen-lockfile", "--frozen-lockfile"):
+                run("pnpm", "install", "--lockfile-only", lock_mode, "--ignore-scripts",
+                    "--ignore-pnpmfile", env=env, timeout=240)
+        data = lock.read_bytes()
+        if not data.strip() or re.search(rb"^(?:<{7}|={7}|>{7}|\|{7})(?: |$)", data, re.M):
+            raise Blocked("lockfile is empty or still has conflict markers")
+    except (Blocked, OSError, subprocess.TimeoutExpired, KeyError, json.JSONDecodeError) as error:
+        if replay_input is not None:
+            raise
+        lock.write_bytes(original)
+        print("Could not repair pnpm-lock.yaml; keeping it in the conflict list:")
+        print("  " + str(error)[-2000:].replace("\n", "\n  "))
+        return None
+
+    if repair_output is not None:
+        repair_output.write_bytes(data)
+    git("add", "--", str(lock))
+    del blocked[str(lock)]
+    print("Resolved pnpm-lock.yaml.")
+    return hashlib.sha256(data).hexdigest()
+
+
+def prepare(base, stable, *, keep_conflicts=False, repair_output=None, replay_input=None):
     next_state = json.loads(blob(base, ".changeset/pre.json"))
     if (next_state.get("mode"), next_state.get("tag")) != ("pre", "next"):
         raise Blocked("next-major is not in Changesets next prerelease mode")
@@ -198,9 +246,6 @@ def prepare(base, stable, *, keep_conflicts=False):
                               else "lockfile resolutions differ; reconcile and verify with pinned pnpm")
         except (Blocked, KeyError, TypeError, json.JSONDecodeError) as error:
             blocked[name] = str(error)
-    if blocked and not keep_conflicts:
-        raise MergeConflicts(blocked)
-
     pre_file = Path(".changeset/pre.json")
     pre_file.write_text(blob(base, str(pre_file)))
     git("add", "--", str(pre_file))
@@ -261,6 +306,10 @@ def prepare(base, stable, *, keep_conflicts=False):
         git("add", "--", str(path))
         generated.add(str(path))
 
+    lock_digest = resolve_lockfile(blocked, repair_output, replay_input)
+    if blocked and not keep_conflicts:
+        raise MergeConflicts(blocked)
+
     # Preserve cleanly merged source and documentation byte-for-byte.
     # Only enforce whitespace on files written by this sync.
     check_staged(generated)
@@ -274,7 +323,7 @@ def prepare(base, stable, *, keep_conflicts=False):
     commit, parent, other = git("rev-list", "--parents", "-1", "HEAD").split()
     if (parent, other) != (base, stable):
         raise Blocked("unexpected merge commit parents")
-    return commit, required, blocked
+    return commit, required, blocked, lock_digest
 
 
 def workspace_public():
@@ -351,7 +400,16 @@ def main():
     parser.add_argument("--prepare-only", action="store_true", help="skip package validation; local diagnostics only")
     parser.add_argument("--report-conflicts", action="store_true",
                         help="prepare an unvalidated draft commit when manual conflicts remain")
+    lock_mode = parser.add_mutually_exclusive_group()
+    lock_mode.add_argument("--repair-lockfile", type=Path, metavar="OUTPUT",
+                           help="try pnpm in the preparation phase and save the repaired lockfile")
+    lock_mode.add_argument("--replay-lockfile", type=Path, metavar="INPUT",
+                           help="rebuild the candidate using the previously verified lockfile")
     args = parser.parse_args()
+    if args.replay_lockfile and not args.prepare_only:
+        parser.error("--replay-lockfile requires --prepare-only")
+    repair_output = args.repair_lockfile.resolve() if args.repair_lockfile else None
+    replay_input = args.replay_lockfile.resolve() if args.replay_lockfile else None
     base, stable = args.next, args.master
     for sha in (base, stable):
         if not re.fullmatch(r"[0-9a-f]{40}", sha) or git("rev-parse", f"{sha}^{{commit}}").strip() != sha:
@@ -369,7 +427,9 @@ def main():
         git("worktree", "add", "--detach", str(work), base)
         try:
             os.chdir(work)
-            commit, required, blocked = prepare(base, stable, keep_conflicts=args.report_conflicts)
+            commit, required, blocked, lock_digest = prepare(
+                base, stable, keep_conflicts=args.report_conflicts,
+                repair_output=repair_output, replay_input=replay_input)
             if blocked:
                 print("Sync needs conflict resolution:\n  " + str(MergeConflicts(blocked)).replace("\n", "\n  "))
             elif not args.prepare_only:
@@ -384,6 +444,8 @@ def main():
         write_output("commit", commit)
     if blocked:
         write_output("conflicts", json.dumps(sorted(blocked), separators=(",", ":")))
+    if lock_digest:
+        write_output("lock_digest", lock_digest)
 
 
 if __name__ == "__main__":

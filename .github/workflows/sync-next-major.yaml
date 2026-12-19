@@ -17,6 +17,8 @@ jobs:
       conflicts: ${{ steps.sync.outputs.conflicts }}
       base: ${{ steps.refs.outputs.base }}
       source: ${{ steps.refs.outputs.source }}
+      lock_digest: ${{ steps.sync.outputs.lock_digest }}
+      lock_artifact: ${{ steps.lockfile.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,8 +47,19 @@ jobs:
           SOURCE: ${{ steps.refs.outputs.source }}
         run: |
           set -o pipefail
-          python3 .github/scripts/sync-next-major.py --report-conflicts --next "$BASE" --master "$SOURCE" 2>&1 |
+          mkdir -p "$RUNNER_TEMP/ccc-sync-lock"
+          python3 .github/scripts/sync-next-major.py --report-conflicts --next "$BASE" --master "$SOURCE" \
+            --repair-lockfile "$RUNNER_TEMP/ccc-sync-lock/pnpm-lock.yaml" 2>&1 |
             tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Save the repaired lockfile only
+        if: steps.sync.outputs.lock_digest != ''
+        id: lockfile
+        uses: actions/upload-artifact@v7
+        with:
+          name: ccc-sync-lockfile-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ccc-sync-lock/pnpm-lock.yaml
+          if-no-files-found: error
+          retention-days: 7
 
   open-pr:
     if: github.repository == 'ckb-devrel/ccc' && needs.prepare.outputs.commit != ''
@@ -62,9 +75,17 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Download the lockfile from this preparation
+        if: needs.prepare.outputs.lock_digest != ''
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.lock_artifact }}
+          path: ${{ runner.temp }}/ccc-sync-lock
+          merge-multiple: true
       - name: Regenerate and verify the prepared result (no package commands)
         env:
           CANDIDATE: ${{ needs.prepare.outputs.commit }}
+          LOCK_DIGEST: ${{ needs.prepare.outputs.lock_digest }}
           CONFLICTS: ${{ needs.prepare.outputs.conflicts }}
           BASE: ${{ needs.prepare.outputs.base }}
           SOURCE: ${{ needs.prepare.outputs.source }}
@@ -77,10 +98,22 @@ jobs:
           test "$(git rev-parse refs/remotes/origin/master)" = "$SOURCE"
           actual=$(mktemp)
           trap 'rm -f "$actual"' EXIT
-          GITHUB_OUTPUT="$actual" python3 .github/scripts/sync-next-major.py --prepare-only --report-conflicts --next "$BASE" --master "$SOURCE"
+          replay=()
+          if [[ -n "$LOCK_DIGEST" ]]; then
+            [[ "$LOCK_DIGEST" =~ ^[0-9a-f]{64}$ ]]
+            lock="$RUNNER_TEMP/ccc-sync-lock/pnpm-lock.yaml"
+            test -f "$lock" && test ! -L "$lock"
+            printf '%s  %s\n' "$LOCK_DIGEST" "$lock" | sha256sum --check --status
+            replay=(--replay-lockfile "$lock")
+          fi
+          GITHUB_OUTPUT="$actual" python3 .github/scripts/sync-next-major.py --prepare-only --report-conflicts \
+            --next "$BASE" --master "$SOURCE" "${replay[@]}"
           expected=$(printf 'commit=%s\n' "$CANDIDATE")
           if [[ -n "$CONFLICTS" ]]; then
             expected+=$'\n'"conflicts=$CONFLICTS"
+          fi
+          if [[ -n "$LOCK_DIGEST" ]]; then
+            expected+=$'\n'"lock_digest=$LOCK_DIGEST"
           fi
           test "$(cat "$actual")" = "$expected"
           test "$(git rev-list --parents -1 "$CANDIDATE")" = "$CANDIDATE $BASE $SOURCE"
