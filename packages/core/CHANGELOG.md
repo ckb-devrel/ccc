@@ -1,5 +1,13 @@
 # @ckb-ccc/core
 
+## 1.25.1
+
+### Patch Changes
+
+- [#673](https://github.com/ckb-devrel/ccc/pull/673) [`0c7c651`](https://github.com/ckb-devrel/ccc/commit/0c7c6510f5ae4d76c29d5404bb723010e11d99b2) Thanks [@flaviomartil](https://github.com/flaviomartil)! - Fixes observable `prepareTransaction` behavior in `@ckb-ccc/core`. The change ensures that lock dependencies are properly included when preparing transactions, matching the expected behavior for script-ID matching on deps and full-lock matching for witnesses.
+
+- [#685](https://github.com/ckb-devrel/ccc/pull/685) [`5c1cbef`](https://github.com/ckb-devrel/ccc/commit/5c1cbef7b1a7d2706253f542f4c04e48235048b2) Thanks [@Hanssen0-Alter-Ego](https://github.com/Hanssen0-Alter-Ego)! - Reset the client cache when a broadcast rejects a transaction input as an unknown outpoint. This clears stale local spend exclusions and also discards other locally cached pending-transaction records and outputs. Preserve the original error and do not retry.
+
 ## 1.25.0
 
 ### Minor Changes

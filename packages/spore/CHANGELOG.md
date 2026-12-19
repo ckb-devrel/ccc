@@ -1,5 +1,12 @@
 # @ckb-ccc/spore
 
+## 1.6.19
+
+### Patch Changes
+
+- Updated dependencies [[`0c7c651`](https://github.com/ckb-devrel/ccc/commit/0c7c6510f5ae4d76c29d5404bb723010e11d99b2), [`5c1cbef`](https://github.com/ckb-devrel/ccc/commit/5c1cbef7b1a7d2706253f542f4c04e48235048b2)]:
+  - @ckb-ccc/core@1.25.1
+
 ## 1.6.18
 
 ### Patch Changes
