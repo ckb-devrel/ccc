@@ -162,8 +162,13 @@ def prepare(base, stable, *, keep_conflicts=False):
     common_packages = manifests(common[0])
     next_packages, stable_packages = manifests(base), manifests(stable)
 
+    timestamp = git("show", "-s", "--format=%cI", stable).strip()
+    identity = {f"GIT_{role}_{field}": value
+                for role in ("AUTHOR", "COMMITTER")
+                for field, value in (("NAME", "CCC Release Sync"), ("EMAIL", "41898282+github-actions[bot]@users.noreply.github.com"), ("DATE", timestamp))}
+    env = {**os.environ, **identity}
     merge = run("git", "-c", "merge.conflictStyle=merge", "-c", "rerere.enabled=false",
-                "merge", "--no-commit", "--no-ff", stable, check=False)
+                "merge", "--no-commit", "--no-ff", stable, check=False, env=env)
     if run("git", "rev-parse", "--verify", "MERGE_HEAD", check=False).returncode:
         raise Blocked(f"merge did not start:\n{merge.stdout}{merge.stderr}")
     conflicts = git("diff", "--name-only", "--diff-filter=U", "-z").split("\0")[:-1]
@@ -263,13 +268,9 @@ def prepare(base, stable, *, keep_conflicts=False):
         # Store Git's merge worktree, including text markers. For conflicts
         # without markers, keep Git's worktree choice and list the path.
         git("--literal-pathspecs", "add", "-A", "--", *sorted(blocked))
-    timestamp = git("show", "-s", "--format=%cI", stable).strip()
-    identity = {f"GIT_{role}_{field}": value
-                for role in ("AUTHOR", "COMMITTER")
-                for field, value in (("NAME", "CCC Release Sync"), ("EMAIL", "41898282+github-actions[bot]@users.noreply.github.com"), ("DATE", timestamp))}
     run("git", "-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false",
         "commit", "-m", "chore: merge master into next-major" + (" (conflicts)" if blocked else ""),
-        env={**os.environ, **identity})
+        env=env)
     commit, parent, other = git("rev-list", "--parents", "-1", "HEAD").split()
     if (parent, other) != (base, stable):
         raise Blocked("unexpected merge commit parents")

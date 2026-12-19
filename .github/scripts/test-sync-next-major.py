@@ -53,11 +53,11 @@ class SyncTest(unittest.TestCase):
     def switch(self):
         self.git("checkout", "--detach", self.common)
 
-    def run_sync(self, next_sha, stable_sha, fail=None):
+    def run_sync(self, next_sha, stable_sha, fail=None, *, env=None):
         before = self.git("rev-parse", "HEAD")
         result = subprocess.run(
             [sys.executable, str(SCRIPT), "--prepare-only", "--next", next_sha,
-             "--master", stable_sha], cwd=self.repo, text=True, capture_output=True
+             "--master", stable_sha], cwd=self.repo, text=True, capture_output=True, env=env
         )
         self.assertEqual(self.git("rev-parse", "HEAD"), before)
         self.assertEqual(self.git("status", "--porcelain"), "")
@@ -74,6 +74,25 @@ class SyncTest(unittest.TestCase):
                              f"{candidate} {next_sha} {stable_sha}")
             return candidate
         self.assertIn("Already synchronized", result.stdout)
+
+    def test_merge_without_preconfigured_identity(self):
+        self.write("next.txt", "next change\n")
+        next_sha = self.commit("next")
+        self.switch()
+        self.write("stable.txt", "stable change\n")
+        stable_sha = self.commit("master")
+        self.git("config", "--unset", "user.name")
+        self.git("config", "--unset", "user.email")
+        self.git("config", "user.useConfigOnly", "true")
+
+        env = {key: value for key, value in os.environ.items()
+               if key != "EMAIL" and not key.startswith(
+                   ("GIT_AUTHOR_", "GIT_COMMITTER_", "GIT_CONFIG_"))}
+        env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+
+        candidate = self.run_sync(next_sha, stable_sha, env=env)
+        self.assertEqual(self.git("show", "-s", "--format=%an/%cn", candidate),
+                         "CCC Release Sync/CCC Release Sync")
 
     def test_merge_manifest_changelogs_release_and_duplicate(self):
         self.package("a", "1.1.0-next.11", license="Apache-2.0")
