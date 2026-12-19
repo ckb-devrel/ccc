@@ -7,7 +7,7 @@ type ExplorerResource = "address" | "transaction";
 export function getExplorerBaseUrl(client: ccc.Client): string {
   return client.addressPrefix === "ckb"
     ? "https://explorer.ckbccc.com/mainnet"
-    : "https://test-explorer.ckbccc.com/testnet";
+    : "https://explorer.ckbccc.com/testnet";
 }
 
 export function explorerLink(
