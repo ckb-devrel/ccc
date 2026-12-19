@@ -166,8 +166,11 @@ version, it adds one coordinated patch changeset for every public package.
 Otherwise, it adds a patch changeset for packages that import a new stable
 release's contents while keeping their higher next version. The dry run
 verifies that Changesets actually schedules all those packages.
-Source conflicts, overlapping dependency edits, and lockfile conflicts
-need manual resolution: the automation never floats or guesses a dependency.
+Source conflicts and overlapping dependency edits need manual resolution.
+If the dependency inputs are resolved, the read-only preparation job uses
+pinned pnpm to try to merge a conflicting lockfile with scripts and pnpmfile
+hooks disabled, then checks the result in frozen mode. An unsuccessful repair
+leaves the original lockfile conflict in the draft.
 A blocked run lists the files in the Actions summary. Whitespace checks apply
 only to files rewritten by the sync; cleanly merged files are kept as-is.
 A frozen install, Changesets simulation, and inspection of packed workspace
@@ -183,8 +186,10 @@ add a separate approval. GitHub puts CI triggered by an open or update from
 the built-in token in an approval-required state. Use **Approve workflows to
 run** when the draft is ready for CI. Local checks need no write credential.
 
-The draft job reconstructs the exact validated merge from the pinned refs
-without package commands or a stored artifact. If the refs move, run again.
+The draft job reconstructs the exact merge from the pinned refs without any
+package commands. When preparation repairs the lockfile, this job downloads
+only that file from the same run, verifies its SHA-256, and checks the resulting
+merge commit against the prepared SHA. If the refs move, run again.
 When conflicts remain, the draft contains the actual two-parent merge:
 automatically merged changes plus the conflict markers Git wrote. The PR
 body lists every unresolved path, including binary or structural conflicts
