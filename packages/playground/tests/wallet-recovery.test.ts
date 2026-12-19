@@ -8,6 +8,12 @@ import {
   WalletReadyMessage,
 } from "../src/app/walletRecovery";
 
+const offlineTransport = {
+  request: async () => {
+    throw new Error("Unexpected Client request");
+  },
+};
+
 describe("wallet recovery timeline", () => {
   it("waits for success, emits once, and ignores rerenders/network changes", () => {
     const next = createWalletRecoveryTracker();
@@ -47,7 +53,7 @@ describe("wallet recovery timeline", () => {
       "Ready to run",
       [ready],
       1,
-      new ccc.ClientPublicTestnet(),
+      ccc.ClientPublicTestnet.new({ transport: offlineTransport }),
       true,
     );
     expect(entry[2][0]).toBe(ready);
@@ -56,7 +62,7 @@ describe("wallet recovery timeline", () => {
   });
   it("keeps the original failure in the error filter after readiness is appended", () => {
     const failure = new MissingWalletError();
-    const client = new ccc.ClientPublicTestnet();
+    const client = ccc.ClientPublicTestnet.new({ transport: offlineTransport });
     const error = captureOutputEntry(
       "error",
       "Execution failed",

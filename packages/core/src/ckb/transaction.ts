@@ -7,7 +7,6 @@ import {
   type ClientBlockHeaderLike,
 } from "../client/clientTypes.js";
 import { KnownScript } from "../client/knownScript.js";
-<<<<<<< HEAD
 import {
   Codec,
   DecodedType,
@@ -15,15 +14,11 @@ import {
   Entity,
   codec,
 } from "../codec/index.js";
-import { Zero, fixedPointFrom } from "../fixedPoint/index.js";
-=======
-import { Codec, Entity, codec } from "../codec/index.js";
 import {
   Zero,
   fixedPointFrom,
   fixedPointToString,
 } from "../fixedPoint/index.js";
->>>>>>> cca521e93fe5cb8c7aa38543708587b3abc01b96
 import { Hasher, HasherCkb, hashCkb } from "../hasher/index.js";
 import { Hex, HexLike, hexFrom } from "../hex/index.js";
 import { mol } from "../molecule/index.js";
@@ -1707,8 +1702,6 @@ export class Transaction extends Entity.Base<TransactionLike, Transaction>() {
   }
 
   /**
-<<<<<<< HEAD
-=======
    * Add header deps if they are not existed
    *
    * @param headerDepLikes - The block hashes to add
@@ -1854,6 +1847,7 @@ export class Transaction extends Entity.Base<TransactionLike, Transaction>() {
    * @param cellLike - The withdrawing Nervos DAO cell.
    * @returns The new number of inputs in the transaction.
    * @throws If the cell is not a withdrawing Nervos DAO cell, or its data is missing or is not 8 bytes.
+   * Also throws if the shared output witness cannot be decoded as WitnessArgs.
    *
    * @example
    * ```typescript
@@ -1874,6 +1868,12 @@ export class Transaction extends Entity.Base<TransactionLike, Transaction>() {
       );
     }
 
+    const index = this.inputs.length;
+    // addInput reuses an existing output witness at this index.
+    const witness =
+      index < this.outputs.length
+        ? this.getWitnessArgsUnsafe(index)
+        : undefined;
     this.addHeaderDeps(depositHeader.hash, withdrawHeader.hash);
     const len = this.addInput({
       previousOutput: cell.outPoint,
@@ -1886,8 +1886,10 @@ export class Transaction extends Entity.Base<TransactionLike, Transaction>() {
       outputData: cell.outputData,
     });
 
-    this.setWitnessArgs(len - 1, {
+    this.setWitnessArgs(index, {
+      lock: witness?.lock,
       inputType: numToBytes(this.headerDeps.indexOf(depositHeader.hash), 8),
+      outputType: witness?.outputType,
     });
     await this.addCellDepsOfKnownScripts(client, KnownScript.NervosDao);
 
@@ -1895,16 +1897,6 @@ export class Transaction extends Entity.Base<TransactionLike, Transaction>() {
   }
 
   /**
-   * Sets output data at an index.
-   *
-   * @deprecated Use {@link setOutputData} instead.
-   */
-  setOutputDataAt(index: number, data: HexLike): void {
-    this.setOutputData(index, data);
-  }
-
-  /**
->>>>>>> cca521e93fe5cb8c7aa38543708587b3abc01b96
    * Sets output data at an index, filling any skipped positions with empty data.
    *
    * @param index - The index of the output data.

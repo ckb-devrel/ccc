@@ -4,6 +4,7 @@ import {
   type BytesLike,
   Cell,
   type Client,
+  type ClientConfig,
   ClientJsonRpc,
   ClientPublicMainnet,
   ClientPublicTestnet,
@@ -22,6 +23,12 @@ import {
 } from "@noble/post-quantum/slh-dsa.js";
 import { describe, expect, it, vi } from "vitest";
 import * as entry from "./index.js";
+
+const offlineTransport = {
+  request: async () => {
+    throw new Error("Unexpected Client request");
+  },
+};
 
 const { sphincsLock } = entry;
 const { SignerPrivateKey, SignerPublicKey } = sphincsLock;
@@ -98,7 +105,7 @@ function previousCell(
 
 async function fixture(presentEmptyOutputType = true) {
   const signDigest = vi.fn((_digest: Bytes) => signature);
-  const client = new ClientPublicTestnet();
+  const client = ClientPublicTestnet.new({ transport: offlineTransport });
   const signer = new FixtureSigner(client, {
     parameterSet: "sha2-128s",
     publicKey,
@@ -148,7 +155,7 @@ async function fixture(presentEmptyOutputType = true) {
 
 describe("SLH-DSA-SHA2-128s CKB lock", () => {
   it("selects the registered mainnet deployment and validates the public key", async () => {
-    const client = new ClientPublicMainnet();
+    const client = ClientPublicMainnet.new({ transport: offlineTransport });
     const signer = new FixtureSigner(client, {
       parameterSet: "sha2-128s",
       publicKey,
@@ -173,7 +180,7 @@ describe("SLH-DSA-SHA2-128s CKB lock", () => {
   });
 
   it("derives exactly one address from the registered Pudge data2 deployment", async () => {
-    const client = new ClientPublicTestnet();
+    const client = ClientPublicTestnet.new({ transport: offlineTransport });
     const signer = new FixtureSigner(client, {
       parameterSet: "sha2-128s",
       publicKey,
@@ -197,18 +204,25 @@ describe("SLH-DSA-SHA2-128s CKB lock", () => {
 
   it("uses the registered script on a custom client instead of inferring from its prefix", async () => {
     class LocalClient extends ClientJsonRpc {
+      constructor(config?: ClientConfig) {
+        super(
+          LocalClient.newRequestor({ transport: offlineTransport }),
+          config,
+        );
+      }
+
       get addressPrefix() {
         return "ckt";
       }
     }
-    const empty = new LocalClient("http://127.0.0.1:8114");
+    const empty = new LocalClient();
     await expect(
       new FixtureSigner(empty, {
         parameterSet: "sha2-128s",
         publicKey,
       }).getAddressObjs(),
     ).rejects.toThrow("No script information was found for Sphincs");
-    const client = new LocalClient("http://127.0.0.1:8114", {
+    const client = new LocalClient({
       scripts: {
         [KnownScript.Sphincs]: {
           codeHash: otherLock.codeHash,
@@ -245,7 +259,8 @@ describe("SLH-DSA-SHA2-128s CKB lock", () => {
   });
 
   it("rejects a custom deployment on VM versions older than VM2", async () => {
-    const client = new ClientPublicTestnet({
+    const client = ClientPublicTestnet.new({
+      transport: offlineTransport,
       scripts: {
         [KnownScript.Sphincs]: {
           codeHash: otherLock.codeHash,
@@ -266,7 +281,7 @@ describe("SLH-DSA-SHA2-128s CKB lock", () => {
   });
 
   it("sizes the first witness and sends change to the registered data2 lock", async () => {
-    const client = new ClientPublicTestnet();
+    const client = ClientPublicTestnet.new({ transport: offlineTransport });
     const signer = new FixtureSigner(client, {
       parameterSet: "sha2-128s",
       publicKey,
@@ -593,7 +608,7 @@ describe("SLH-DSA parameter set support", () => {
       signatureSize,
       expectedArgs,
     ) => {
-      const client = new ClientPublicTestnet();
+      const client = ClientPublicTestnet.new({ transport: offlineTransport });
       const publicKey = Bytes.from({ length: publicKeySize }, (_, i) => i);
       const signature = new Bytes(signatureSize).fill(0xc3);
       const signDigest = vi.fn((_digest: Bytes) => signature);
@@ -641,7 +656,7 @@ describe("SLH-DSA parameter set support", () => {
   );
 
   it("requires exactly one explicit, supported parameter set", () => {
-    const client = new ClientPublicTestnet();
+    const client = ClientPublicTestnet.new({ transport: offlineTransport });
     expect(() => {
       Reflect.construct(SignerPublicKey, [client, { publicKey }]);
     }).toThrow("Specify an SLH-DSA parameter set");
@@ -656,7 +671,7 @@ describe("SLH-DSA parameter set support", () => {
   });
 
   it("does not prepare or sign a same-length key's other parameter set", async () => {
-    const client = new ClientPublicTestnet();
+    const client = ClientPublicTestnet.new({ transport: offlineTransport });
     const signDigest = vi.fn((_digest: Bytes) => signature);
     const sha2 = new FixtureSigner(client, {
       publicKey,
@@ -694,7 +709,7 @@ describe("SPHINCS+ local private-key signer", () => {
   ] as const)(
     "uses an expanded %s private key and signs the transaction digest",
     async (parameterSet, algorithm, privateKeySize) => {
-      const client = new ClientPublicTestnet();
+      const client = ClientPublicTestnet.new({ transport: offlineTransport });
       const { publicKey, secretKey } = algorithm.keygen(
         new Bytes((privateKeySize * 3) / 4).fill(7),
       );
@@ -764,7 +779,7 @@ describe("SPHINCS+ local private-key signer", () => {
   );
 
   it("does not include malformed private-key input in the error message", () => {
-    const client = new ClientPublicTestnet();
+    const client = ClientPublicTestnet.new({ transport: offlineTransport });
     expect(
       () =>
         new SignerPrivateKey(client, {

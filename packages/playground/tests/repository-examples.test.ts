@@ -1,13 +1,17 @@
 import { ccc } from "@ckb-ccc/connector-react";
 import { sporeA } from "@ckb-ccc/spore/advanced";
-import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RepositoryExamples } from "../src/app/components/RepositoryExamples";
 import { REPOSITORY_EXAMPLES } from "../src/app/examples";
 import { execute } from "../src/app/execute";
 import { MissingWalletError } from "../src/app/execute/wallet";
+import {
+  GET,
+  generateStaticParams,
+} from "../src/app/repository-examples/[file]/route";
 
 const script = ccc.Script.from({
   codeHash: `0x${"00".repeat(32)}`,
@@ -41,7 +45,11 @@ function fixture() {
     getTipHeader: vi.fn(async () => ({
       hash: `0x${"22".repeat(32)}`,
       number: BigInt(2),
-      epoch: [BigInt(1), BigInt(0), BigInt(1)],
+      epoch: ccc.Epoch.from({
+        integer: BigInt(10),
+        numerator: BigInt(1),
+        denominator: BigInt(2),
+      }),
     })),
   } as unknown as ccc.Client;
   const signer = {
@@ -58,11 +66,23 @@ function fixture() {
   return { client, signer };
 }
 
-function readExample(file: string) {
-  return readFileSync(
-    new URL(`../../examples/src/${file}`, import.meta.url),
-    "utf8",
-  );
+const playgroundOrigin = "https://playground.example";
+const playgroundRoot = fileURLToPath(new URL("../", import.meta.url));
+
+async function readExample(file: string) {
+  const example = REPOSITORY_EXAMPLES.find((entry) => entry.file === file);
+  if (!example) {
+    throw new Error("Unknown repository example");
+  }
+  const url = new URL(example.sourceUrl, playgroundOrigin);
+  expect(url.origin).toBe(playgroundOrigin);
+  expect(url.pathname).toBe(`/repository-examples/${file}`);
+  const response = await GET(new Request(url), {
+    params: Promise.resolve({ file }),
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toContain("text/plain");
+  return response.text();
 }
 
 function previewOnly() {
@@ -79,17 +99,14 @@ function transactionsIn(log: ReturnType<typeof vi.fn>) {
   return log.mock.calls.flat(2).filter((v) => v instanceof ccc.Transaction);
 }
 
+beforeEach(() => vi.spyOn(process, "cwd").mockReturnValue(playgroundRoot));
 afterEach(() => vi.restoreAllMocks());
 
 describe("maintained repository examples", () => {
   it.each(REPOSITORY_EXAMPLES)(
     "executes $file with read-only fixture APIs",
     async (example) => {
-      // Exercise the local repository source without fetching a moving branch in CI.
-      const source = readExample(example.file);
-      expect(example.sourceUrl).toBe(
-        `https://raw.githubusercontent.com/ckb-devrel/ccc/master/packages/examples/src/${example.file}`,
-      );
+      const source = await readExample(example.file);
       const { client, signer } = fixture();
       const { fill, fee } = previewOnly();
       const log = vi.fn();
@@ -114,9 +131,9 @@ describe("maintained repository examples", () => {
       }
       if (example.file === "queryTransactions.ts") {
         expect(client.getTip).toHaveBeenCalledOnce();
-        expect(log.mock.calls.flat(2).map(String).join(" ")).toContain(
-          "Current tip block: 2",
-        );
+        const output = log.mock.calls.flat(2).map(String).join(" ");
+        expect(output).toContain("Current tip block: 2");
+        expect(output).toContain("Tip epoch: 10, 1/2");
       }
       if (example.file === "transferSpore.ts") {
         expect(log.mock.calls.flat(2)).toContain("Found 0 Spore(s)");
@@ -161,7 +178,7 @@ describe("maintained repository examples", () => {
           blockNumber: BigInt(1),
         }),
       );
-      const source = readExample(file);
+      const source = await readExample(file);
       const log = vi.fn();
       await execute(source, async () => {}, signer, log, client);
       const text = log.mock.calls.flat(2).map(String).join(" ");
@@ -183,7 +200,7 @@ describe("maintained repository examples", () => {
     };
     const log = vi.fn();
     await execute(
-      readExample("transferUdt.ts"),
+      await readExample("transferUdt.ts"),
       async () => {},
       signer,
       log,
@@ -224,7 +241,7 @@ describe("maintained repository examples", () => {
     );
     const log = vi.fn();
     await execute(
-      readExample("transferSpore.ts"),
+      await readExample("transferSpore.ts"),
       async () => {},
       signer,
       log,
@@ -238,6 +255,19 @@ describe("maintained repository examples", () => {
     expect(client.sendTransaction).not.toHaveBeenCalled();
   });
 
+  it("publishes only the examples listed by the picker", async () => {
+    expect(generateStaticParams()).toEqual(
+      REPOSITORY_EXAMPLES.map(({ file }) => ({ file })),
+    );
+    const response = await GET(
+      new Request(
+        new URL("/repository-examples/package.json", playgroundOrigin),
+      ),
+      { params: Promise.resolve({ file: "package.json" }) },
+    );
+    expect(response.status).toBe(404);
+  });
+
   it("explains wallet/network and loading safety, disables repeated loads", () => {
     const html = renderToStaticMarkup(
       createElement(RepositoryExamples, { onLoad: vi.fn(), isLoading: true }),
@@ -247,7 +277,7 @@ describe("maintained repository examples", () => {
     expect(html).not.toContain("Read from the chain");
     expect(REPOSITORY_EXAMPLES[0].file).toBe("transfer.ts");
     expect(html).toContain("never runs");
-    expect(html).toContain("master branch");
+    expect(html).toContain("ship with this Playground build");
     expect(html.match(/disabled=""/g)).toHaveLength(REPOSITORY_EXAMPLES.length);
   });
 });

@@ -115,14 +115,14 @@ export abstract class Signer {
   }
 
   static async fromSignature(
-    _client: Client,
-    _signature: Signature,
-    _message?: string | BytesLike | null,
-    ..._addresses: (string | string[])[]
+    client: Client,
+    signature: Signature,
+    message?: string | BytesLike | null,
+    ...addresses: (string | string[])[]
   ): Promise<Signer | undefined> {
-    throw Error(
-      "Signer.fromSignature should be override to avoid circular references",
-    );
+    // The factory imports concrete signers, which inherit from this base.
+    const { signerFromSignature } = await import("../signerFromSignature.js");
+    return signerFromSignature(client, signature, message, ...addresses);
   }
 
   /**

@@ -32,10 +32,6 @@ await tx.completeFeeBy(signer, 1000);
 await render(tx);
 `;
 
-const EXAMPLES_PATH = "ckb-devrel/ccc";
-const EXAMPLES_DIRECTORY = "packages/examples/src";
-export const EXAMPLES_REPOSITORY_URL = `https://github.com/${EXAMPLES_PATH}/tree/master/${EXAMPLES_DIRECTORY}`;
-const RAW_EXAMPLES_URL = `https://raw.githubusercontent.com/${EXAMPLES_PATH}/master/${EXAMPLES_DIRECTORY}`;
 export const REPOSITORY_EXAMPLES = [
   {
     file: "transfer.ts",
@@ -87,5 +83,5 @@ export const REPOSITORY_EXAMPLES = [
   },
 ].map((example) => ({
   ...example,
-  sourceUrl: `${RAW_EXAMPLES_URL}/${example.file}`,
+  sourceUrl: `/repository-examples/${example.file}`,
 }));

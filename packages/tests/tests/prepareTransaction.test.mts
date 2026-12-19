@@ -2,6 +2,12 @@ import { ccc } from "@ckb-ccc/ccc";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+const offlineTransport = {
+  request: async () => {
+    throw new Error("Unexpected Client request");
+  },
+};
+
 const secpLock = ccc.Script.from({
   codeHash: `0x${"11".repeat(32)}`,
   hashType: "type",
@@ -20,9 +26,8 @@ const joyIdDep = ccc.CellDep.from({
   depType: "code",
   outPoint: { txHash: `0x${"44".repeat(32)}`, index: 0 },
 });
-const client = new ccc.ClientPublicTestnet({
-  url: "https://rpc.invalid",
-  fallbacks: [],
+const client = ccc.ClientPublicTestnet.new({
+  transport: offlineTransport,
   scripts: {
     [ccc.KnownScript.Secp256k1Blake160]: {
       ...secpLock,

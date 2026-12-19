@@ -13,6 +13,12 @@ import {
 import { SignerCkbPrivateKey, verifyMessageSecp256k1 } from "../ckb/index.js";
 import { SignerJsonRpc, SignerJsonRpcProviderSession } from "./index.js";
 
+const offlineTransport = {
+  request: async () => {
+    throw new Error("Unexpected Client request");
+  },
+};
+
 const MAX = 0xffffffffffffffffn;
 const NULL_LOCK = Script.from({
   codeHash: `0x${"00".repeat(32)}`,
@@ -82,7 +88,7 @@ afterEach(async () => {
 });
 
 async function pair(seed = "11") {
-  const client = new ClientPublicTestnet();
+  const client = ClientPublicTestnet.new({ transport: offlineTransport });
   const lookups: string[] = [];
   vi.spyOn(client, "getCell").mockImplementation(async (op) => {
     lookups.push(key(OutPoint.from(op)));
@@ -118,7 +124,7 @@ async function pair(seed = "11") {
       }
     },
   };
-  const dappClient = new ClientPublicTestnet();
+  const dappClient = ClientPublicTestnet.new({ transport: offlineTransport });
   vi.spyOn(dappClient, "getCell").mockRejectedValue(
     new Error("the dApp must not look up"),
   );

@@ -10,7 +10,7 @@ const dialog = readFileSync(
   new URL("../src/app/components/WorkbenchDialog.tsx", import.meta.url),
   "utf8",
 );
-describe("uniform remote examples picker", () => {
+describe("repository examples picker", () => {
   it("keeps the original initial editor and removes local picker shortcuts", () => {
     expect(dialog).toContain('onImport(sourceUrl, "example")');
     expect(page).toContain("onImport={sourceDocument.importSource}");
@@ -20,8 +20,9 @@ describe("uniform remote examples picker", () => {
     expect(page).not.toContain("Example · Build a transfer");
     expect(REPOSITORY_EXAMPLES[0].file).toBe("transfer.ts");
     expect(
-      REPOSITORY_EXAMPLES.every((example) =>
-        example.sourceUrl.startsWith("https://raw.githubusercontent.com/"),
+      REPOSITORY_EXAMPLES.every(
+        (example) =>
+          example.sourceUrl === "/repository-examples/" + example.file,
       ),
     ).toBe(true);
   });

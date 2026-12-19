@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { EXAMPLES_REPOSITORY_URL, REPOSITORY_EXAMPLES } from "../examples";
+import { REPOSITORY_EXAMPLES } from "../examples";
 
 export function RepositoryExamples({
   onLoad,
@@ -15,7 +15,9 @@ export function RepositoryExamples({
           key={example.file}
           className="example-card"
           disabled={isLoading}
-          onClick={() => onLoad(example.sourceUrl)}
+          onClick={() =>
+            onLoad(new URL(example.sourceUrl, window.location.origin).href)
+          }
         >
           <span>
             <strong>{example.title}</strong>
@@ -25,12 +27,8 @@ export function RepositoryExamples({
         </button>
       ))}
       <p className="muted">
-        Loaded from the{" "}
-        <a href={EXAMPLES_REPOSITORY_URL} target="_blank" rel="noreferrer">
-          CCC repository’s master branch
-        </a>
-        . Examples can change; loading requires network access and never runs
-        code. Review the fetched source before pressing Run.
+        These examples ship with this Playground build. Loading never runs code.
+        Review the source before pressing Run.
       </p>
     </section>
   );

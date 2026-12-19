@@ -7,6 +7,12 @@ import {
 } from "../../client/index.js";
 import { SignerCkbPrivateKey } from "./signerCkbPrivateKey.js";
 
+const offlineTransport = {
+  request: async () => {
+    throw new Error("Unexpected Client request");
+  },
+};
+
 const txHash = `0x${"11".repeat(32)}`;
 
 function cell(lock: Script, index: number): Cell {
@@ -18,7 +24,7 @@ function cell(lock: Script, index: number): Cell {
 }
 
 async function setup() {
-  const client = new ClientPublicTestnet();
+  const client = ClientPublicTestnet.new({ transport: offlineTransport });
   const signer = new SignerCkbPrivateKey(client, `0x${"11".repeat(32)}`);
   const secp = (await signer.getAddressObjSecp256k1()).script;
   const acp = await Script.fromKnownScript(

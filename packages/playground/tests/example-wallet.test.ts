@@ -34,6 +34,7 @@ describe("explicit read-only example wallet", () => {
     const signer = new ExampleWallet(client);
     expect(signer.publicKey).toBe(EXAMPLE_PUBLIC_KEY);
     expect(signer).toBeInstanceOf(ccc.SignerCkbPublicKey);
+    expect(signer).toBeInstanceOf(ccc.Signer);
     expect((await signer.getRecommendedAddressObj()).prefix).toBe("ckt");
     expect(client.sendTransaction).not.toHaveBeenCalled();
   });

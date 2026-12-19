@@ -10,23 +10,28 @@ describe("output snapshots", () => {
       hashType: "type",
       args: "0x",
     });
-    const output = new ccc.CellOutput(BigInt(1), lock);
-    const point = new ccc.OutPoint(
-      ccc.hexFrom("0x" + "11".repeat(32)),
-      BigInt(0),
-    );
+    const output = new ccc.CellOutput({ capacity: 1n, lock, type: undefined });
+    const point = new ccc.OutPoint({
+      txHash: ccc.hexFrom("0x" + "11".repeat(32)),
+      index: 0n,
+    });
     const cell = new ccc.Cell(point, output, "0x1234");
-    const input = new ccc.CellInput(point, BigInt(0), output, "0x1234");
-    const dep = new ccc.CellDep(point, "code");
-    const tx = new ccc.Transaction(
-      BigInt(0),
-      [dep],
-      [],
-      [input],
-      [output],
-      ["0x1234"],
-      ["0x"],
-    );
+    const input = new ccc.CellInput({
+      previousOutput: point,
+      since: ccc.Since.from(0n),
+      cellOutput: output,
+      outputData: "0x1234",
+    });
+    const dep = new ccc.CellDep({ outPoint: point, depType: "code" });
+    const tx = new ccc.Transaction({
+      version: 0n,
+      cellDeps: [dep],
+      headerDeps: [],
+      inputs: [input],
+      outputs: [output],
+      outputsData: ["0x1234"],
+      witnesses: ["0x"],
+    });
     const [saved, savedCell, savedOutput] = snapshotOutput([
       tx,
       cell,
@@ -52,14 +57,15 @@ describe("output snapshots", () => {
     expect(saved.outputsData).toEqual(["0x1234"]);
   });
   it("contains data-class getters and preserves supported object cycles without cloning arbitrary instances", () => {
-    const output = new ccc.CellOutput(
-      BigInt(1),
-      ccc.Script.from({
+    const output = new ccc.CellOutput({
+      capacity: 1n,
+      lock: ccc.Script.from({
         codeHash: "0x" + "00".repeat(32),
         hashType: "type",
         args: "0x",
       }),
-    );
+      type: undefined,
+    });
     Object.defineProperty(output, "self", { enumerable: true, value: output });
     Object.defineProperty(output, "bad", {
       enumerable: true,
@@ -146,14 +152,15 @@ describe("output snapshots", () => {
     }
 
     const value = new CustomCell(
-      new ccc.CellOutput(
-        BigInt(1),
-        ccc.Script.from({
+      new ccc.CellOutput({
+        capacity: 1n,
+        lock: ccc.Script.from({
           codeHash: "0x" + "00".repeat(32),
           hashType: "type",
           args: "0x",
         }),
-      ),
+        type: undefined,
+      }),
       "0x",
     );
 

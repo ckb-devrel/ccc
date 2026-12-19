@@ -474,6 +474,39 @@ describe("Transaction", () => {
         expect(witness?.lock).toBe(ccc.hexFrom(new Uint8Array(65)));
       });
 
+      it("preserves lock and output type in a shared output witness", async () => {
+        const tx = ccc.Transaction.default();
+        tx.addOutput({ lock });
+        tx.setWitnessArgs(0, {
+          lock: "0x0102",
+          inputType: "0x99",
+          outputType: "0x01ab",
+        });
+
+        await tx.addNervosDaoClaim(client, withdrawing[0]);
+
+        expect(tx.getWitnessArgs(0)).toEqual(
+          ccc.WitnessArgs.from({
+            lock: "0x0102",
+            inputType: "0x0000000000000000",
+            outputType: "0x01ab",
+          }),
+        );
+      });
+
+      it("does not mutate the transaction when a shared witness cannot be decoded", async () => {
+        const tx = ccc.Transaction.default();
+        tx.addOutput({ lock });
+        tx.setWitness(0, "0x01");
+        const before = tx.toHex();
+
+        await expect(
+          tx.addNervosDaoClaim(client, withdrawing[0]),
+        ).rejects.toThrow();
+
+        expect(tx.toHex()).toBe(before);
+      });
+
       it("counts the compensation as input capacity", async () => {
         const tx = ccc.Transaction.default();
 
