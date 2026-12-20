@@ -29,6 +29,23 @@ export type PairingTarget = {
   secret: string;
 };
 
+export type ConnectedPairingTarget = {
+  /** The connection already established to the peer associated with this secret. */
+  connection: Connection;
+  secret: string;
+};
+
+export type PairingStage =
+  | "stream.opened"
+  | "request.written"
+  | "write.closed"
+  | "response.read"
+  | "read.closed";
+
+export type PairingOptions = AbortOptions & {
+  onStage?: (stage: PairingStage) => void;
+};
+
 export type PairingGuard<
   Components extends PairingServiceComponents = PairingServiceComponents,
 > = (this: PairingService<Components>, peerId: PeerId) => boolean;
@@ -121,15 +138,26 @@ export abstract class PairingService<
   }
 
   async pair(
-    target: PairingTarget,
-    options: AbortOptions = {},
+    target: PairingTarget | ConnectedPairingTarget,
+    options: PairingOptions = {},
   ): Promise<PeerId> {
     let stream: Stream | undefined;
     let addedPeer: PeerId | undefined;
 
     try {
-      const opened = await this.openStream(target.addresses, options);
+      options.signal?.throwIfAborted();
+      const opened =
+        "connection" in target
+          ? {
+              connection: target.connection,
+              stream: await target.connection.newStream(this.config.protocol, {
+                runOnLimitedConnection: true,
+                signal: options.signal,
+              }),
+            }
+          : await this.openStream(target.addresses, options);
       stream = opened.stream;
+      options.onStage?.("stream.opened");
 
       if (!opened.connection) {
         throw new Error("Could not determine remote peer");
@@ -343,7 +371,7 @@ export function pairingService<
 async function exchange(
   stream: Stream,
   request: PairingRequest,
-  options: AbortOptions,
+  options: PairingOptions,
 ) {
   const pairingStream = lpStream(stream, {
     maxDataLength: MAX_PAIRING_MESSAGE_LENGTH,
@@ -352,12 +380,16 @@ async function exchange(
   await pairingStream.write(ccc.bytesFrom(JSON.stringify(request), "utf8"), {
     signal: options.signal,
   });
+  options.onStage?.("request.written");
   await stream.close(options);
+  options.onStage?.("write.closed");
 
   const response = parsePairingResponse(
     (await pairingStream.read(options)).subarray(),
   );
+  options.onStage?.("response.read");
   await stream.closeRead(options);
+  options.onStage?.("read.closed");
   return response;
 }
 
