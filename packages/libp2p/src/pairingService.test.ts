@@ -1,10 +1,12 @@
 import type { Connection, PeerId, StreamHandler } from "@libp2p/interface";
 import { streamPair } from "@libp2p/utils";
+import { multiaddr } from "@multiformats/multiaddr";
 import { describe, expect, it, vi, type Mock } from "vitest";
 import {
   pairingService,
   type PairingService,
   type PairingServiceComponents,
+  type PairingStage,
 } from "./pairingService.js";
 
 const PROTOCOL = "/pairing/test/1.0.0";
@@ -73,6 +75,232 @@ function connect(source: TestNode, target: TestNode) {
     return outbound;
   });
 }
+
+describe("PairingService connected target", () => {
+  it.each([
+    { name: "no addresses property", metadata: {} },
+    { name: "undefined addresses", metadata: { addresses: undefined } },
+    { name: "null addresses", metadata: { addresses: null } },
+    { name: "string metadata", metadata: { addresses: "/ip4/127.0.0.1" } },
+  ])(
+    "pairs on the supplied limited connection without redialing ($name)",
+    async ({ metadata }) => {
+      const initiator = createTestNode("initiator");
+      const provider = createTestNode("provider");
+      await Promise.all([initiator.service.start(), provider.service.start()]);
+      const newStream = vi.fn<Connection["newStream"]>(async () => {
+        const [outbound, inbound] = await streamPair({ protocol: PROTOCOL });
+        void provider.handler?.(inbound, {
+          remotePeer: initiator.peerId,
+        } as Connection);
+        return outbound;
+      });
+      const connection = {
+        remotePeer: provider.peerId,
+        limits: { bytes: 128n },
+        newStream,
+      } as unknown as Connection;
+      const signal = new AbortController().signal;
+      const onStage = vi.fn();
+
+      const target = {
+        ...metadata,
+        connection,
+        secret: provider.service.secret,
+      };
+
+      try {
+        await expect(
+          initiator.service.pair(target, { signal, onStage }),
+        ).resolves.toBe(provider.peerId);
+        expect(newStream).toHaveBeenCalledExactlyOnceWith(PROTOCOL, {
+          runOnLimitedConnection: true,
+          signal,
+        });
+        expect(initiator.openStream).not.toHaveBeenCalled();
+        expect(onStage.mock.calls.flat()).toEqual([
+          "stream.opened",
+          "request.written",
+          "write.closed",
+          "response.read",
+          "read.closed",
+        ]);
+      } finally {
+        await Promise.all([initiator.service.stop(), provider.service.stop()]);
+      }
+    },
+  );
+
+  it("does not open a stream or redial when canceled before pairing", async () => {
+    const initiator = createTestNode("initiator");
+    const newStream = vi.fn<Connection["newStream"]>();
+    const connection = { newStream } as unknown as Connection;
+    const abort = new Error("pairing canceled");
+    const onStage = vi.fn();
+    await expect(
+      initiator.service.pair(
+        { connection, secret: "test-secret" },
+        { signal: AbortSignal.abort(abort), onStage },
+      ),
+    ).rejects.toBe(abort);
+    expect(newStream).not.toHaveBeenCalled();
+    expect(initiator.openStream).not.toHaveBeenCalled();
+    expect(onStage).not.toHaveBeenCalled();
+  });
+});
+
+describe("PairingService compatibility", () => {
+  it("keeps the address path when a cached connection is absent", async () => {
+    const initiator = createTestNode("initiator");
+    const provider = createTestNode("provider");
+    await Promise.all([initiator.service.start(), provider.service.start()]);
+    connect(initiator, provider);
+
+    try {
+      const target = {
+        addresses: [],
+        secret: provider.service.secret,
+        connection: undefined,
+      };
+      await expect(initiator.service.pair(target)).resolves.toBe(
+        provider.peerId,
+      );
+      expect(initiator.openStream).toHaveBeenCalledOnce();
+      expect(provider.service.isPaired(initiator.peerId)).toBe(true);
+    } finally {
+      await Promise.all([initiator.service.stop(), provider.service.stop()]);
+    }
+  });
+
+  it.each([
+    { name: "empty", addresses: [] },
+    { name: "non-empty", addresses: [multiaddr("/ip4/127.0.0.1/tcp/1234")] },
+  ])(
+    "prefers a $name address list over a cached connection",
+    async ({ addresses }) => {
+      const initiator = createTestNode("initiator");
+      const provider = createTestNode("provider");
+      await Promise.all([initiator.service.start(), provider.service.start()]);
+      connect(initiator, provider);
+      const newStream = vi.fn<Connection["newStream"]>();
+      const connection = {
+        remotePeer: provider.peerId,
+        newStream,
+      } as unknown as Connection;
+      const target = { addresses, connection, secret: provider.service.secret };
+
+      try {
+        await expect(initiator.service.pair(target)).resolves.toBe(
+          provider.peerId,
+        );
+        expect(initiator.openStream).toHaveBeenCalledOnce();
+        expect(initiator.openStream.mock.calls[0]?.[0]).toBe(addresses);
+        expect(newStream).not.toHaveBeenCalled();
+      } finally {
+        await Promise.all([initiator.service.stop(), provider.service.stop()]);
+      }
+    },
+  );
+
+  it("keeps both peers paired when a timing observer fails", async () => {
+    const initiator = createTestNode("initiator");
+    const provider = createTestNode("provider");
+    await Promise.all([initiator.service.start(), provider.service.start()]);
+    connect(initiator, provider);
+    const originalSecret = provider.service.secret;
+    const onStage = vi.fn((stage: string) => {
+      if (stage === "stream.opened") {
+        return Promise.reject(new Error("async diagnostic failed"));
+      }
+      if (stage === "read.closed") {
+        throw new Error("sync diagnostic failed");
+      }
+    });
+
+    try {
+      await expect(
+        initiator.service.pair(
+          { addresses: [], secret: originalSecret },
+          { onStage },
+        ),
+      ).resolves.toBe(provider.peerId);
+      expect(onStage).toHaveBeenCalledTimes(5);
+      expect(initiator.service.isPaired(provider.peerId)).toBe(true);
+      expect(provider.service.isPaired(initiator.peerId)).toBe(true);
+      expect(provider.service.secret).not.toBe(originalSecret);
+    } finally {
+      await Promise.all([initiator.service.stop(), provider.service.stop()]);
+    }
+  });
+
+  it("preserves the receiver of an options method used as a timing observer", async () => {
+    const initiator = createTestNode("initiator");
+    const provider = createTestNode("provider");
+    await Promise.all([initiator.service.start(), provider.service.start()]);
+    connect(initiator, provider);
+    const options = {
+      stages: [] as PairingStage[],
+      onStage(stage: PairingStage) {
+        this.stages.push(stage);
+      },
+    };
+
+    try {
+      await expect(
+        initiator.service.pair(
+          { addresses: [], secret: provider.service.secret },
+          options,
+        ),
+      ).resolves.toBe(provider.peerId);
+      expect(options.stages).toEqual([
+        "stream.opened",
+        "request.written",
+        "write.closed",
+        "response.read",
+        "read.closed",
+      ]);
+    } finally {
+      await Promise.all([initiator.service.stop(), provider.service.stop()]);
+    }
+  });
+
+  it("keeps both peers paired when reading a timing observer fails", async () => {
+    const initiator = createTestNode("initiator");
+    const provider = createTestNode("provider");
+    await Promise.all([initiator.service.start(), provider.service.start()]);
+    connect(initiator, provider);
+    const onStage = vi.fn();
+    let reads = 0;
+    const options = {
+      get onStage() {
+        if (++reads === 5) {
+          throw new Error("diagnostic lookup failed");
+        }
+        return onStage;
+      },
+    };
+
+    try {
+      await expect(
+        initiator.service.pair(
+          { addresses: [], secret: provider.service.secret },
+          options,
+        ),
+      ).resolves.toBe(provider.peerId);
+      expect(reads).toBe(5);
+      expect(onStage.mock.calls.flat()).toEqual([
+        "stream.opened",
+        "request.written",
+        "write.closed",
+        "response.read",
+      ]);
+      expect(initiator.service.isPaired(provider.peerId)).toBe(true);
+      expect(provider.service.isPaired(initiator.peerId)).toBe(true);
+    } finally {
+      await Promise.all([initiator.service.stop(), provider.service.stop()]);
+    }
+  });
+});
 
 describe("PairingService secret rotation", () => {
   it("rotates both peers after pairing and rejects the consumed secret", async () => {
