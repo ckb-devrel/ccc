@@ -377,8 +377,7 @@ export function pairingService<
 
 function notifyPairingStage(options: PairingOptions, stage: PairingStage) {
   try {
-    const onStage = options.onStage;
-    const result = onStage?.(stage);
+    const result = options.onStage?.(stage);
     if (result != null) {
       void Promise.resolve(result).catch(() => {});
     }

@@ -6,6 +6,7 @@ import {
   pairingService,
   type PairingService,
   type PairingServiceComponents,
+  type PairingStage,
 } from "./pairingService.js";
 
 const PROTOCOL = "/pairing/test/1.0.0";
@@ -227,6 +228,37 @@ describe("PairingService compatibility", () => {
       expect(initiator.service.isPaired(provider.peerId)).toBe(true);
       expect(provider.service.isPaired(initiator.peerId)).toBe(true);
       expect(provider.service.secret).not.toBe(originalSecret);
+    } finally {
+      await Promise.all([initiator.service.stop(), provider.service.stop()]);
+    }
+  });
+
+  it("preserves the receiver of an options method used as a timing observer", async () => {
+    const initiator = createTestNode("initiator");
+    const provider = createTestNode("provider");
+    await Promise.all([initiator.service.start(), provider.service.start()]);
+    connect(initiator, provider);
+    const options = {
+      stages: [] as PairingStage[],
+      onStage(stage: PairingStage) {
+        this.stages.push(stage);
+      },
+    };
+
+    try {
+      await expect(
+        initiator.service.pair(
+          { addresses: [], secret: provider.service.secret },
+          options,
+        ),
+      ).resolves.toBe(provider.peerId);
+      expect(options.stages).toEqual([
+        "stream.opened",
+        "request.written",
+        "write.closed",
+        "response.read",
+        "read.closed",
+      ]);
     } finally {
       await Promise.all([initiator.service.stop(), provider.service.stop()]);
     }
