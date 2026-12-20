@@ -43,7 +43,8 @@ export type PairingStage =
   | "read.closed";
 
 export type PairingOptions = AbortOptions & {
-  onStage?: (stage: PairingStage) => void;
+  /** Best-effort timing notification, not awaited; observer failures do not affect pairing. */
+  onStage?: (stage: PairingStage) => void | PromiseLike<void>;
 };
 
 export type PairingGuard<
@@ -146,18 +147,19 @@ export abstract class PairingService<
 
     try {
       options.signal?.throwIfAborted();
+      // An address target may carry additional fields, including a cached connection.
       const opened =
-        "connection" in target
-          ? {
+        "addresses" in target
+          ? await this.openStream(target.addresses, options)
+          : {
               connection: target.connection,
               stream: await target.connection.newStream(this.config.protocol, {
                 runOnLimitedConnection: true,
                 signal: options.signal,
               }),
-            }
-          : await this.openStream(target.addresses, options);
+            };
       stream = opened.stream;
-      options.onStage?.("stream.opened");
+      notifyPairingStage(options, "stream.opened");
 
       if (!opened.connection) {
         throw new Error("Could not determine remote peer");
@@ -368,6 +370,21 @@ export function pairingService<
     })(components, config);
 }
 
+function notifyPairingStage({ onStage }: PairingOptions, stage: PairingStage) {
+  if (!onStage) {
+    return;
+  }
+
+  try {
+    const result = onStage(stage);
+    if (result != null) {
+      void Promise.resolve(result).catch(() => {});
+    }
+  } catch {
+    // Observation must not change the outcome of an in-flight exchange.
+  }
+}
+
 async function exchange(
   stream: Stream,
   request: PairingRequest,
@@ -380,16 +397,16 @@ async function exchange(
   await pairingStream.write(ccc.bytesFrom(JSON.stringify(request), "utf8"), {
     signal: options.signal,
   });
-  options.onStage?.("request.written");
+  notifyPairingStage(options, "request.written");
   await stream.close(options);
-  options.onStage?.("write.closed");
+  notifyPairingStage(options, "write.closed");
 
   const response = parsePairingResponse(
     (await pairingStream.read(options)).subarray(),
   );
-  options.onStage?.("response.read");
+  notifyPairingStage(options, "response.read");
   await stream.closeRead(options);
-  options.onStage?.("read.closed");
+  notifyPairingStage(options, "read.closed");
   return response;
 }
 

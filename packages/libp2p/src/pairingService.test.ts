@@ -136,6 +136,61 @@ describe("PairingService connected target", () => {
   });
 });
 
+describe("PairingService compatibility", () => {
+  it("keeps the address path when a cached connection is absent", async () => {
+    const initiator = createTestNode("initiator");
+    const provider = createTestNode("provider");
+    await Promise.all([initiator.service.start(), provider.service.start()]);
+    connect(initiator, provider);
+
+    try {
+      const target = {
+        addresses: [],
+        secret: provider.service.secret,
+        connection: undefined,
+      };
+      await expect(initiator.service.pair(target)).resolves.toBe(
+        provider.peerId,
+      );
+      expect(initiator.openStream).toHaveBeenCalledOnce();
+      expect(provider.service.isPaired(initiator.peerId)).toBe(true);
+    } finally {
+      await Promise.all([initiator.service.stop(), provider.service.stop()]);
+    }
+  });
+
+  it("keeps both peers paired when a timing observer fails", async () => {
+    const initiator = createTestNode("initiator");
+    const provider = createTestNode("provider");
+    await Promise.all([initiator.service.start(), provider.service.start()]);
+    connect(initiator, provider);
+    const originalSecret = provider.service.secret;
+    const onStage = vi.fn((stage: string) => {
+      if (stage === "stream.opened") {
+        return Promise.reject(new Error("async diagnostic failed"));
+      }
+      if (stage === "read.closed") {
+        throw new Error("sync diagnostic failed");
+      }
+    });
+
+    try {
+      await expect(
+        initiator.service.pair(
+          { addresses: [], secret: originalSecret },
+          { onStage },
+        ),
+      ).resolves.toBe(provider.peerId);
+      expect(onStage).toHaveBeenCalledTimes(5);
+      expect(initiator.service.isPaired(provider.peerId)).toBe(true);
+      expect(provider.service.isPaired(initiator.peerId)).toBe(true);
+      expect(provider.service.secret).not.toBe(originalSecret);
+    } finally {
+      await Promise.all([initiator.service.stop(), provider.service.stop()]);
+    }
+  });
+});
+
 describe("PairingService secret rotation", () => {
   it("rotates both peers after pairing and rejects the consumed secret", async () => {
     const initiator = createTestNode("initiator");
