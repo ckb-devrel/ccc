@@ -375,13 +375,10 @@ export function pairingService<
     })(components, config);
 }
 
-function notifyPairingStage({ onStage }: PairingOptions, stage: PairingStage) {
-  if (!onStage) {
-    return;
-  }
-
+function notifyPairingStage(options: PairingOptions, stage: PairingStage) {
   try {
-    const result = onStage(stage);
+    const onStage = options.onStage;
+    const result = onStage?.(stage);
     if (result != null) {
       void Promise.resolve(result).catch(() => {});
     }
@@ -399,18 +396,20 @@ async function exchange(
     maxDataLength: MAX_PAIRING_MESSAGE_LENGTH,
   });
 
-  await pairingStream.write(ccc.bytesFrom(JSON.stringify(request), "utf8"), {
-    signal: options.signal,
-  });
+  const transportOptions: AbortOptions = { signal: options.signal };
+  await pairingStream.write(
+    ccc.bytesFrom(JSON.stringify(request), "utf8"),
+    transportOptions,
+  );
   notifyPairingStage(options, "request.written");
-  await stream.close(options);
+  await stream.close(transportOptions);
   notifyPairingStage(options, "write.closed");
 
   const response = parsePairingResponse(
-    (await pairingStream.read(options)).subarray(),
+    (await pairingStream.read(transportOptions)).subarray(),
   );
   notifyPairingStage(options, "response.read");
-  await stream.closeRead(options);
+  await stream.closeRead(transportOptions);
   notifyPairingStage(options, "read.closed");
   return response;
 }

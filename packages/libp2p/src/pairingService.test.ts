@@ -231,6 +231,43 @@ describe("PairingService compatibility", () => {
       await Promise.all([initiator.service.stop(), provider.service.stop()]);
     }
   });
+
+  it("keeps both peers paired when reading a timing observer fails", async () => {
+    const initiator = createTestNode("initiator");
+    const provider = createTestNode("provider");
+    await Promise.all([initiator.service.start(), provider.service.start()]);
+    connect(initiator, provider);
+    const onStage = vi.fn();
+    let reads = 0;
+    const options = {
+      get onStage() {
+        if (++reads === 5) {
+          throw new Error("diagnostic lookup failed");
+        }
+        return onStage;
+      },
+    };
+
+    try {
+      await expect(
+        initiator.service.pair(
+          { addresses: [], secret: provider.service.secret },
+          options,
+        ),
+      ).resolves.toBe(provider.peerId);
+      expect(reads).toBe(5);
+      expect(onStage.mock.calls.flat()).toEqual([
+        "stream.opened",
+        "request.written",
+        "write.closed",
+        "response.read",
+      ]);
+      expect(initiator.service.isPaired(provider.peerId)).toBe(true);
+      expect(provider.service.isPaired(initiator.peerId)).toBe(true);
+    } finally {
+      await Promise.all([initiator.service.stop(), provider.service.stop()]);
+    }
+  });
 });
 
 describe("PairingService secret rotation", () => {
