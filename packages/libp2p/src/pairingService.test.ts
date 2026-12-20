@@ -1,5 +1,6 @@
 import type { Connection, PeerId, StreamHandler } from "@libp2p/interface";
 import { streamPair } from "@libp2p/utils";
+import { multiaddr } from "@multiformats/multiaddr";
 import { describe, expect, it, vi, type Mock } from "vitest";
 import {
   pairingService,
@@ -75,9 +76,14 @@ function connect(source: TestNode, target: TestNode) {
 }
 
 describe("PairingService connected target", () => {
-  it.each([false, true])(
-    "pairs on the supplied limited connection without redialing (undefined addresses present: %s)",
-    async (includeUndefinedAddresses) => {
+  it.each([
+    { name: "no addresses property", metadata: {} },
+    { name: "undefined addresses", metadata: { addresses: undefined } },
+    { name: "null addresses", metadata: { addresses: null } },
+    { name: "string metadata", metadata: { addresses: "/ip4/127.0.0.1" } },
+  ])(
+    "pairs on the supplied limited connection without redialing ($name)",
+    async ({ metadata }) => {
       const initiator = createTestNode("initiator");
       const provider = createTestNode("provider");
       await Promise.all([initiator.service.start(), provider.service.start()]);
@@ -96,10 +102,11 @@ describe("PairingService connected target", () => {
       const signal = new AbortController().signal;
       const onStage = vi.fn();
 
-      const connectedTarget = { connection, secret: provider.service.secret };
-      const target = includeUndefinedAddresses
-        ? { ...connectedTarget, addresses: undefined }
-        : connectedTarget;
+      const target = {
+        ...metadata,
+        connection,
+        secret: provider.service.secret,
+      };
 
       try {
         await expect(
@@ -163,6 +170,36 @@ describe("PairingService compatibility", () => {
       await Promise.all([initiator.service.stop(), provider.service.stop()]);
     }
   });
+
+  it.each([
+    { name: "empty", addresses: [] },
+    { name: "non-empty", addresses: [multiaddr("/ip4/127.0.0.1/tcp/1234")] },
+  ])(
+    "prefers a $name address list over a cached connection",
+    async ({ addresses }) => {
+      const initiator = createTestNode("initiator");
+      const provider = createTestNode("provider");
+      await Promise.all([initiator.service.start(), provider.service.start()]);
+      connect(initiator, provider);
+      const newStream = vi.fn<Connection["newStream"]>();
+      const connection = {
+        remotePeer: provider.peerId,
+        newStream,
+      } as unknown as Connection;
+      const target = { addresses, connection, secret: provider.service.secret };
+
+      try {
+        await expect(initiator.service.pair(target)).resolves.toBe(
+          provider.peerId,
+        );
+        expect(initiator.openStream).toHaveBeenCalledOnce();
+        expect(initiator.openStream.mock.calls[0]?.[0]).toBe(addresses);
+        expect(newStream).not.toHaveBeenCalled();
+      } finally {
+        await Promise.all([initiator.service.stop(), provider.service.stop()]);
+      }
+    },
+  );
 
   it("keeps both peers paired when a timing observer fails", async () => {
     const initiator = createTestNode("initiator");

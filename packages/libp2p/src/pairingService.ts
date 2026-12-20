@@ -38,7 +38,7 @@ export type ConnectedPairingTarget = {
 function hasPairingAddresses(
   target: PairingTarget | ConnectedPairingTarget,
 ): target is PairingTarget {
-  return "addresses" in target && target.addresses !== undefined;
+  return "addresses" in target && Array.isArray(target.addresses);
 }
 
 export type PairingStage =
@@ -153,7 +153,7 @@ export abstract class PairingService<
 
     try {
       options.signal?.throwIfAborted();
-      // A defined address list keeps precedence over a cached connection.
+      // An address list keeps precedence over a cached connection.
       const opened = hasPairingAddresses(target)
         ? await this.openStream(target.addresses, options)
         : {
