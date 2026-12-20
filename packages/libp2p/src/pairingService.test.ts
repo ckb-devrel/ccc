@@ -75,48 +75,53 @@ function connect(source: TestNode, target: TestNode) {
 }
 
 describe("PairingService connected target", () => {
-  it("pairs on the supplied limited connection and reports the exchange stages without redialing", async () => {
-    const initiator = createTestNode("initiator");
-    const provider = createTestNode("provider");
-    await Promise.all([initiator.service.start(), provider.service.start()]);
-    const newStream = vi.fn<Connection["newStream"]>(async () => {
-      const [outbound, inbound] = await streamPair({ protocol: PROTOCOL });
-      void provider.handler?.(inbound, {
-        remotePeer: initiator.peerId,
-      } as Connection);
-      return outbound;
-    });
-    const connection = {
-      remotePeer: provider.peerId,
-      limits: { bytes: 128n },
-      newStream,
-    } as unknown as Connection;
-    const signal = new AbortController().signal;
-    const onStage = vi.fn();
-
-    try {
-      await expect(
-        initiator.service.pair(
-          { connection, secret: provider.service.secret },
-          { signal, onStage },
-        ),
-      ).resolves.toBe(provider.peerId);
-      expect(newStream).toHaveBeenCalledExactlyOnceWith(PROTOCOL, {
-        runOnLimitedConnection: true,
-        signal,
+  it.each([false, true])(
+    "pairs on the supplied limited connection without redialing (undefined addresses present: %s)",
+    async (includeUndefinedAddresses) => {
+      const initiator = createTestNode("initiator");
+      const provider = createTestNode("provider");
+      await Promise.all([initiator.service.start(), provider.service.start()]);
+      const newStream = vi.fn<Connection["newStream"]>(async () => {
+        const [outbound, inbound] = await streamPair({ protocol: PROTOCOL });
+        void provider.handler?.(inbound, {
+          remotePeer: initiator.peerId,
+        } as Connection);
+        return outbound;
       });
-      expect(initiator.openStream).not.toHaveBeenCalled();
-      expect(onStage.mock.calls.flat()).toEqual([
-        "stream.opened",
-        "request.written",
-        "write.closed",
-        "response.read",
-        "read.closed",
-      ]);
-    } finally {
-      await Promise.all([initiator.service.stop(), provider.service.stop()]);
-    }
-  });
+      const connection = {
+        remotePeer: provider.peerId,
+        limits: { bytes: 128n },
+        newStream,
+      } as unknown as Connection;
+      const signal = new AbortController().signal;
+      const onStage = vi.fn();
+
+      const connectedTarget = { connection, secret: provider.service.secret };
+      const target = includeUndefinedAddresses
+        ? { ...connectedTarget, addresses: undefined }
+        : connectedTarget;
+
+      try {
+        await expect(
+          initiator.service.pair(target, { signal, onStage }),
+        ).resolves.toBe(provider.peerId);
+        expect(newStream).toHaveBeenCalledExactlyOnceWith(PROTOCOL, {
+          runOnLimitedConnection: true,
+          signal,
+        });
+        expect(initiator.openStream).not.toHaveBeenCalled();
+        expect(onStage.mock.calls.flat()).toEqual([
+          "stream.opened",
+          "request.written",
+          "write.closed",
+          "response.read",
+          "read.closed",
+        ]);
+      } finally {
+        await Promise.all([initiator.service.stop(), provider.service.stop()]);
+      }
+    },
+  );
 
   it("does not open a stream or redial when canceled before pairing", async () => {
     const initiator = createTestNode("initiator");

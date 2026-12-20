@@ -35,6 +35,12 @@ export type ConnectedPairingTarget = {
   secret: string;
 };
 
+function hasPairingAddresses(
+  target: PairingTarget | ConnectedPairingTarget,
+): target is PairingTarget {
+  return "addresses" in target && target.addresses !== undefined;
+}
+
 export type PairingStage =
   | "stream.opened"
   | "request.written"
@@ -147,17 +153,16 @@ export abstract class PairingService<
 
     try {
       options.signal?.throwIfAborted();
-      // An address target may carry additional fields, including a cached connection.
-      const opened =
-        "addresses" in target
-          ? await this.openStream(target.addresses, options)
-          : {
-              connection: target.connection,
-              stream: await target.connection.newStream(this.config.protocol, {
-                runOnLimitedConnection: true,
-                signal: options.signal,
-              }),
-            };
+      // A defined address list keeps precedence over a cached connection.
+      const opened = hasPairingAddresses(target)
+        ? await this.openStream(target.addresses, options)
+        : {
+            connection: target.connection,
+            stream: await target.connection.newStream(this.config.protocol, {
+              runOnLimitedConnection: true,
+              signal: options.signal,
+            }),
+          };
       stream = opened.stream;
       notifyPairingStage(options, "stream.opened");
 
