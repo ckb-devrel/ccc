@@ -51,7 +51,7 @@
   },
   "dependencies": {
     "@ckb-ccc/core": "workspace:*",
-    "@noble/post-quantum": "0.8.0"
+    "@noble/post-quantum": "0.8.1"
   },
   "packageManager": "pnpm@11.8.0",
   "types": "./dist.commonjs/index.d.ts"
