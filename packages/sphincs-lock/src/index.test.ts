@@ -20,8 +20,9 @@ import {
   slh_dsa_sha2_256f,
   slh_dsa_shake_192f,
 } from "@noble/post-quantum/slh-dsa.js";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import * as entry from "./index.js";
+import { PARAMETER_SETS } from "./slhDsa.js";
 
 const { sphincsLock } = entry;
 const { SignerPrivateKey, SignerPublicKey } = sphincsLock;
@@ -772,5 +773,113 @@ describe("SPHINCS+ local private-key signer", () => {
           privateKey: [256],
         }),
     ).toThrow(/^Invalid SLH-DSA private key bytes$/);
+  });
+});
+
+describe("SPHINCS+ local private-key signer disposal", () => {
+  const parameterSet = "sha2-128f";
+
+  // Records the signer-owned key passed to Noble, which is otherwise private.
+  function spySign() {
+    const parameters = PARAMETER_SETS[parameterSet];
+    const { algorithm } = parameters;
+    const sign = vi.fn(algorithm.sign);
+    parameters.algorithm = { ...algorithm, sign };
+    onTestFinished(() => {
+      parameters.algorithm = algorithm;
+    });
+    return sign;
+  }
+
+  async function disposalFixture() {
+    const sign = spySign();
+    const client = new ClientPublicTestnet();
+    const { secretKey } = slh_dsa_sha2_128f.keygen(new Bytes(48).fill(7));
+    const signer = new SignerPrivateKey(client, {
+      parameterSet,
+      privateKey: secretKey,
+    });
+    const { script: lock } = await signer.getRecommendedAddressObj();
+    const { input } = previousCell(
+      "22",
+      { capacity: 100_00000000n, lock },
+      "0x",
+    );
+    const prepared = await signer.prepareTransaction({
+      inputs: [input],
+      outputs: [{ capacity: 99_00000000n, lock }],
+    });
+    return { client, prepared, secretKey, sign, signer };
+  }
+
+  it("zeroes only the signer-owned key and can be repeated", async () => {
+    const { client, prepared, secretKey, sign, signer } =
+      await disposalFixture();
+    const original = secretKey.slice();
+    await signer.signOnlyTransaction(prepared);
+    const ownedKey = sign.mock.calls[0][1];
+    expect(ownedKey).toEqual(original);
+    expect(ownedKey.buffer).not.toBe(secretKey.buffer);
+
+    expect(signer.dispose()).toBeUndefined();
+    expect(ownedKey).toEqual(new Bytes(original.length));
+    expect(() => signer.dispose()).not.toThrow();
+    expect(secretKey).toEqual(original);
+
+    const another = new SignerPrivateKey(client, {
+      parameterSet,
+      privateKey: secretKey,
+    });
+    await expect(another.signOnlyTransaction(prepared)).resolves.toBeInstanceOf(
+      Transaction,
+    );
+  });
+
+  it("does not clear an ArrayBuffer supplied by the caller", async () => {
+    const { client, secretKey } = await disposalFixture();
+    const { buffer } = secretKey.slice();
+    new SignerPrivateKey(client, {
+      parameterSet,
+      privateKey: buffer,
+    }).dispose();
+    expect(new Bytes(buffer)).toEqual(secretKey);
+  });
+
+  it("rejects signing after disposal, even after reconnecting", async () => {
+    const { prepared, sign, signer } = await disposalFixture();
+    const address = await signer.getRecommendedAddress();
+    signer.dispose();
+    await expect(signer.signOnlyTransaction(prepared)).rejects.toThrow(
+      "signer is disposed",
+    );
+    await signer.disconnect();
+    await signer.connect();
+    await expect(signer.signTransaction(prepared)).rejects.toThrow(
+      "signer is disposed",
+    );
+    // An all-zero key would otherwise produce a well-formed signature.
+    expect(sign).not.toHaveBeenCalled();
+    expect(await signer.getRecommendedAddress()).toBe(address);
+  });
+
+  it("rejects a pending call that reaches the signing hook after disposal", async () => {
+    const { prepared, sign, signer } = await disposalFixture();
+    const pending = signer.signOnlyTransaction(prepared);
+    signer.dispose();
+    await expect(pending).rejects.toThrow("signer is disposed");
+    expect(sign).not.toHaveBeenCalled();
+  });
+
+  it("can still sign after disconnecting and reconnecting", async () => {
+    const { prepared, sign, signer } = await disposalFixture();
+    await signer.disconnect();
+    await signer.connect();
+    await signer.signOnlyTransaction(prepared);
+    expect(sign).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the disposal closure out of shallow data copies", async () => {
+    const { signer } = await disposalFixture();
+    expect({ ...signer }).not.toHaveProperty("wipePrivateKey");
   });
 });
