@@ -78,6 +78,35 @@ embedded public key does not verify the variant or root. A wrong parameter
 set can produce an address your key cannot spend. Do not select a parameter
 set based on the key length alone.
 
+## Disposing a Private-Key Signer
+
+`SignerPrivateKey` keeps its own copy of the private key. Call `dispose()` to
+zero that copy and permanently disable signing on the instance. For one-shot
+signing, use `try/finally`:
+
+```ts
+const signer = new sphincsLock.SignerPrivateKey(client, {
+  privateKey: expandedPrivateKey, // Uint8Array
+  parameterSet: "sha2-128s",
+});
+try {
+  signedTx = await signer.signTransaction(tx);
+} finally {
+  signer.dispose();
+  // The signer never modifies the caller's buffer.
+  expandedPrivateKey.fill(0);
+}
+```
+
+Wait for pending signing calls before disposing: a call that has not reached
+the signing step yet is rejected. `disconnect()` does not dispose the signer.
+A disposed signer cannot be re-enabled, so construct a new one to sign again.
+
+This is best-effort cleanup of the signer's own bytes. It does not cover
+garbage-collected memory, temporary copies made while decoding the key or
+signing, or copies held by the caller. Pass the key as a `Uint8Array` rather
+than a hex string, since strings cannot be cleared.
+
 ## Deployments
 
 The signer uses the code hash, hash type, and cell dependencies from the

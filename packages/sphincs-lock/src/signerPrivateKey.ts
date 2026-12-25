@@ -22,6 +22,7 @@ export interface SignerPrivateKeyOptions {
  */
 export class SignerPrivateKey extends SignerPublicKey {
   declare private readonly signWithPrivateKey: (digest: Bytes) => Bytes;
+  declare private readonly wipePrivateKey: () => void;
 
   constructor(
     client: Client,
@@ -50,9 +51,37 @@ export class SignerPrivateKey extends SignerPublicKey {
     super(client, { publicKey: algorithm.getPublicKey(raw), parameterSet });
     // Keep the copied key and signing capability out of shallow data copies.
     const key = Bytes.from(raw);
-    Object.defineProperty(this, "signWithPrivateKey", {
-      value: (digest: Bytes) => algorithm.sign(digest, key),
+    let isDisposed = false;
+    Object.defineProperties(this, {
+      signWithPrivateKey: {
+        value: (digest: Bytes) => {
+          // Noble accepts an all-zero key, so a wiped key must never reach it.
+          if (isDisposed) {
+            throw new Error("The SPHINCS+ private-key signer is disposed");
+          }
+          return algorithm.sign(digest, key);
+        },
+      },
+      wipePrivateKey: {
+        value: () => {
+          isDisposed = true;
+          key.fill(0);
+        },
+      },
     });
+  }
+
+  /**
+   * Zeroes the signer's own copy of the private key and permanently disables
+   * signing on this instance. Repeated calls are safe. Unlike `disconnect`,
+   * this cannot be undone; construct a new signer to sign again.
+   *
+   * This is best-effort cleanup. It does not clear the `privateKey` passed to
+   * the constructor, temporary copies made while decoding or signing, or
+   * copies held elsewhere.
+   */
+  dispose(): void {
+    this.wipePrivateKey();
   }
 
   protected override signDigest(digest: Bytes): Bytes {
