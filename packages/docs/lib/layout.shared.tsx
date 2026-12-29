@@ -12,16 +12,18 @@ export const i18nUI = defineI18nUI(i18n, {
   },
   zh: {
     displayName: '简体中文',
-    search: '搜索文档',
-    searchNoResult: '没有找到结果',
-    toc: '目录',
-    tocNoHeadings: '没有标题',
-    lastUpdate: '最后更新于',
-    chooseLanguage: '切换语言',
-    nextPage: '下一页',
-    previousPage: '上一页',
-    chooseTheme: '切换主题',
-    editOnGithub: '在 GitHub 上编辑'
+    'Search(search trigger)': '搜索文档',
+    'Open Search(search trigger)(aria-label)': '搜索文档',
+    'Search(search dialog)': '搜索文档',
+    'No results found(search dialog)': '没有找到结果',
+    'On this page(table of contents)': '目录',
+    'No Headings(table of contents)': '没有标题',
+    'Last updated on(page footer)': '最后更新于',
+    'Choose a language(language switcher)': '切换语言',
+    'Next Page(pagination)': '下一页',
+    'Previous Page(pagination)': '上一页',
+    'Toggle Theme(theme switcher)(aria-label)': '切换主题',
+    'Edit on GitHub(edit page)': '在 GitHub 上编辑',
   },
 });
 

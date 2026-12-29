@@ -87,8 +87,6 @@ function buildItems(q: string, labels: AskAiLabels) {
 
 export function AskAiPopover({ labels, children }: AskAiPopoverProps) {
   const pathname = usePathname();
-  // Radix only mounts PopoverContent on the client when opened, so it is safe
-  // to rely on `window` here for an absolute `.md` URL that AI tools can fetch.
   const items = useMemo(() => {
     const origin = typeof window === 'undefined' ? '' : window.location.origin;
     const q = `Read ${origin}${pathname}.md, I want to ask questions about it.`;
@@ -98,7 +96,7 @@ export function AskAiPopover({ labels, children }: AskAiPopoverProps) {
   return (
     <Popover>
       <PopoverTrigger
-        className={`${buttonVariants({ color: 'secondary', size: 'sm' })} gap-2 data-[state=open]:bg-fd-accent data-[state=open]:text-fd-accent-foreground`}
+        className={`${buttonVariants({ color: 'secondary', size: 'sm' })} gap-2 data-[popup-open]:bg-fd-accent data-[popup-open]:text-fd-accent-foreground`}
       >
         {children ?? 'Ask AI'}
         <ChevronDown className="size-3.5 text-fd-muted-foreground" />

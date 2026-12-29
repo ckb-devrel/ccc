@@ -5,6 +5,7 @@ const packages = [
   "packages/connector",
   "packages/core",
   "packages/did-ckb",
+  "packages/docs",
   "packages/joy-id",
   "packages/libp2p",
   "packages/molecule",

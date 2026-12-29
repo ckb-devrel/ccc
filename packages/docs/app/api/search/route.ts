@@ -2,17 +2,17 @@ import { source } from '@/lib/source';
 import { createFromSource } from 'fumadocs-core/search/server';
 import { createTokenizer } from '@orama/tokenizers/mandarin';
 
+// Scope each tokenizer's index before Fumadocs reads the page content.
+function localizedSource(locale: 'en' | 'zh') {
+  return { ...source, getPages: () => source.getPages(locale) };
+}
 
-// i18n-aware search: Orama supports per-locale indexes.
-// https://docs.orama.com/docs/orama-js/supported-languages
-export const { GET } = createFromSource(source, {
-  localeMap: {
-    en: { language: 'english' },
-    zh: { 
-      // Don't specify language when using custom tokenizer
-      components: {
-        tokenizer: createTokenizer(),
-      },
-    },
-  },
-});
+const english = createFromSource(localizedSource('en'), { language: 'english' });
+const chinese = createFromSource(localizedSource('zh'), { tokenizer: createTokenizer() });
+
+export function GET(request: Request) {
+  const locale = new URL(request.url).searchParams.get('locale') ?? 'en';
+  if (locale === 'en') return english.GET(request);
+  if (locale === 'zh') return chinese.GET(request);
+  return Response.json([]);
+}
