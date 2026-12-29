@@ -3,7 +3,7 @@ updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     versioning-strategy: increase-if-necessary
     cooldown:
       default-days: 1
@@ -12,13 +12,7 @@ updates:
     commit-message:
       prefix: chore(deps)
     groups:
-      production-dependencies:
-        dependency-type: production
-        update-types:
-          - minor
-          - patch
-      development-dependencies:
-        dependency-type: development
+      minor-and-patch:
         update-types:
           - minor
           - patch
@@ -26,7 +20,7 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: quarterly
     open-pull-requests-limit: 5
     target-branch: dev
     commit-message:
