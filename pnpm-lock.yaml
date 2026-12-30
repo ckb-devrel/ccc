@@ -756,7 +756,7 @@ importers:
         version: 10.0.1(eslint@10.17.0(jiti@2.7.0))
       '@nestjs/cli':
         specifier: ^12.0.0
-        version: 12.0.15(@types/node@26.6.12)(fork-ts-checker-webpack-plugin@9.1.0(@typescript/typescript6@6.0.2)(webpack@5.106.2(lightningcss@1.33.0)))(prettier@3.10.3)(ts-loader@9.6.2(@typescript/typescript6@6.0.2)(loader-utils@2.0.4)(webpack@5.106.2(lightningcss@1.33.0)))(tsconfig-paths-webpack-plugin@4.2.0)(webpack-node-externals@3.0.0)(webpack@5.106.2(lightningcss@1.33.0))
+        version: 12.0.15(@types/node@26.6.12)(fork-ts-checker-webpack-plugin@9.1.0(@typescript/typescript6@6.0.2)(webpack@5.106.2(lightningcss@1.33.0)))(prettier@3.10.3)(ts-loader@10.0.0(@typescript/typescript6@6.0.2)(loader-utils@2.0.4)(webpack@5.106.2(lightningcss@1.33.0)))(tsconfig-paths-webpack-plugin@4.2.0)(webpack-node-externals@3.0.0)(webpack@5.106.2(lightningcss@1.33.0))
       '@nestjs/schematics':
         specifier: ^12.0.0
         version: 12.0.17(@typescript/typescript6@6.0.2)(chokidar@5.0.0)(prettier@3.10.3)
@@ -812,8 +812,8 @@ importers:
         specifier: ^29.4.1
         version: 29.4.15(@babel/core@7.29.20)(@jest/transform@30.5.2)(@jest/types@30.5.1)(@typescript/typescript6@6.0.2)(babel-jest@30.5.2(@babel/core@7.29.21))(jest-util@30.5.1)(jest@30.5.2(@types/node@26.6.12)(ts-node@10.9.2(@types/node@26.6.12)(@typescript/typescript6@6.0.2)))
       ts-loader:
-        specifier: ^9.5.4
-        version: 9.6.2(@typescript/typescript6@6.0.2)(loader-utils@2.0.4)(webpack@5.106.2(lightningcss@1.33.0))
+        specifier: ^10.0.0
+        version: 10.0.0(@typescript/typescript6@6.0.2)(loader-utils@2.0.4)(webpack@5.106.2(lightningcss@1.33.0))
       ts-node:
         specifier: ^10.9.2
         version: 10.9.2(@types/node@26.6.12)(@typescript/typescript6@6.0.2)
@@ -8377,10 +8377,6 @@ packages:
     resolution: {integrity: sha512-V7+vQEJ06Z+c5tSye8S+nHUfI51xoXIXjHQ99cQtKUkQqqO1kO/KCJUfZXuB47h/YBlDhah2H3hdUGXn8ie0oA==}
     engines: {node: '>=8.6'}
 
-  picomatch@4.0.4:
-    resolution: {integrity: sha512-QP88BAKvMam/3NxH6vj2o21R6MjxZUAd6nlwAS/pnGvN9IVLocLHxGYIzFhg6fUQ+5th6P4dv4eW9jX3DSIj7A==}
-    engines: {node: '>=12'}
-
   picomatch@4.0.7:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
@@ -9352,12 +9348,12 @@ packages:
       jest-util:
         optional: true
 
-  ts-loader@9.6.2:
-    resolution: {integrity: sha512-R4iuczmtgxvtuI556s+hTZ6/7Ee03VCAk/l/M8LY1OAsUgB7YydsCxkgq9D9pKRaD7GJqUi2u8fp9zZP/ufjKA==}
-    engines: {node: '>=12.0.0'}
+  ts-loader@10.0.0:
+    resolution: {integrity: sha512-yXNA40inaJeU0SIq6/DtbLjNCCAPuPUXXMib0+BoUTKA/i7Nmv+TqNC2ZeJBqxa5Caz/QVhulbt2aHN4BF9hJQ==}
+    engines: {node: '>=22.12.0'}
     peerDependencies:
       loader-utils: '*'
-      typescript: '*'
+      typescript: '>=7.1.2 || >=7.2.0-0'
       webpack: ^4.0.0 || ^5.0.0
     peerDependenciesMeta:
       loader-utils:
@@ -12219,7 +12215,7 @@ snapshots:
 
   '@nervosnetwork/ckb-types@0.109.5': {}
 
-  '@nestjs/cli@12.0.15(@types/node@26.6.12)(fork-ts-checker-webpack-plugin@9.1.0(@typescript/typescript6@6.0.2)(webpack@5.106.2(lightningcss@1.33.0)))(prettier@3.10.3)(ts-loader@9.6.2(@typescript/typescript6@6.0.2)(loader-utils@2.0.4)(webpack@5.106.2(lightningcss@1.33.0)))(tsconfig-paths-webpack-plugin@4.2.0)(webpack-node-externals@3.0.0)(webpack@5.106.2(lightningcss@1.33.0))':
+  '@nestjs/cli@12.0.15(@types/node@26.6.12)(fork-ts-checker-webpack-plugin@9.1.0(@typescript/typescript6@6.0.2)(webpack@5.106.2(lightningcss@1.33.0)))(prettier@3.10.3)(ts-loader@10.0.0(@typescript/typescript6@6.0.2)(loader-utils@2.0.4)(webpack@5.106.2(lightningcss@1.33.0)))(tsconfig-paths-webpack-plugin@4.2.0)(webpack-node-externals@3.0.0)(webpack@5.106.2(lightningcss@1.33.0))':
     dependencies:
       '@angular-devkit/core': 22.2.7(chokidar@5.0.0)
       '@angular-devkit/schematics': 22.2.7(chokidar@5.0.0)
@@ -12238,7 +12234,7 @@ snapshots:
       typescript: 6.0.3
     optionalDependencies:
       fork-ts-checker-webpack-plugin: 9.1.0(@typescript/typescript6@6.0.2)(webpack@5.106.2(lightningcss@1.33.0))
-      ts-loader: 9.6.2(@typescript/typescript6@6.0.2)(loader-utils@2.0.4)(webpack@5.106.2(lightningcss@1.33.0))
+      ts-loader: 10.0.0(@typescript/typescript6@6.0.2)(loader-utils@2.0.4)(webpack@5.106.2(lightningcss@1.33.0))
       tsconfig-paths-webpack-plugin: 4.2.0
       webpack: 5.106.2(lightningcss@1.33.0)
       webpack-node-externals: 3.0.0
@@ -17887,8 +17883,6 @@ snapshots:
 
   picomatch@2.3.2: {}
 
-  picomatch@4.0.4: {}
-
   picomatch@4.0.7: {}
 
   pirates@4.0.7: {}
@@ -18972,11 +18966,11 @@ snapshots:
       babel-jest: 30.5.2(@babel/core@7.29.21)
       jest-util: 30.5.1
 
-  ts-loader@9.6.2(@typescript/typescript6@6.0.2)(loader-utils@2.0.4)(webpack@5.106.2(lightningcss@1.33.0)):
+  ts-loader@10.0.0(@typescript/typescript6@6.0.2)(loader-utils@2.0.4)(webpack@5.106.2(lightningcss@1.33.0)):
     dependencies:
-      chalk: 4.1.2
-      picomatch: 4.0.4
-      source-map: 0.7.6
+      picocolors: 1.1.1
+      picomatch: 4.0.7
+      source-map: 0.8.0
       typescript: '@typescript/typescript6@6.0.2'
       webpack: 5.106.2(lightningcss@1.33.0)
     optionalDependencies:
