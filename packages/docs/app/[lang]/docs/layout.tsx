@@ -7,26 +7,19 @@ export default async function Layout({
   children,
 }: LayoutProps<'/[lang]/docs'>) {
   const { lang } = await params;
-  
+
   return (
-    <DocsLayout 
+    <DocsLayout
       tree={source.getPageTree(lang)}
       tabMode="navbar"
-      sidebar={{
-        tabs: {
-          transform(option, node) {
-            const meta = source.getNodeMeta(node);
-            if (!meta) return option;
+      tabs={{
+        transform(option, node) {
+          if (!source.getNodeMeta(node)) return option;
 
-            return {
-              ...option,
-              icon: (  
-                <div className="[&_svg]:size-4">  
-                  {node.icon}  
-                </div>  
-              ),  
-            };
-          },
+          return {
+            ...option,
+            icon: <div className="[&_svg]:size-4">{node.icon}</div>,
+          };
         },
       }}
       {...baseOptions(lang, { showNavLinks: false })}
