@@ -1,5 +1,11 @@
 # @ckb-ccc/sphincs-lock
 
+## 0.2.0
+
+### Minor Changes
+
+- [#701](https://github.com/ckb-devrel/ccc/pull/701) [`0635bc5`](https://github.com/ckb-devrel/ccc/commit/0635bc5923a119865ed32efa4431e6bbcc2c2950) Thanks [@montrose](https://github.com/montrose)! - Add `dispose()` to `sphincsLock.SignerPrivateKey`. It zeroes the signer-owned private-key copy and permanently disables signing on that instance.
+
 ## 0.1.0
 
 ### Minor Changes
