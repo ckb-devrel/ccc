@@ -29,6 +29,30 @@ export type PairingTarget = {
   secret: string;
 };
 
+export type ConnectedPairingTarget = {
+  /** The connection already established to the peer associated with this secret. */
+  connection: Connection;
+  secret: string;
+};
+
+function hasPairingAddresses(
+  target: PairingTarget | ConnectedPairingTarget,
+): target is PairingTarget {
+  return "addresses" in target && Array.isArray(target.addresses);
+}
+
+export type PairingStage =
+  | "stream.opened"
+  | "request.written"
+  | "write.closed"
+  | "response.read"
+  | "read.closed";
+
+export type PairingOptions = AbortOptions & {
+  /** Best-effort timing notification, not awaited; observer failures do not affect pairing. */
+  onStage?: (stage: PairingStage) => void | PromiseLike<void>;
+};
+
 export type PairingGuard<
   Components extends PairingServiceComponents = PairingServiceComponents,
 > = (this: PairingService<Components>, peerId: PeerId) => boolean;
@@ -121,15 +145,26 @@ export abstract class PairingService<
   }
 
   async pair(
-    target: PairingTarget,
-    options: AbortOptions = {},
+    target: PairingTarget | ConnectedPairingTarget,
+    options: PairingOptions = {},
   ): Promise<PeerId> {
     let stream: Stream | undefined;
     let addedPeer: PeerId | undefined;
 
     try {
-      const opened = await this.openStream(target.addresses, options);
+      options.signal?.throwIfAborted();
+      // An address list keeps precedence over a cached connection.
+      const opened = hasPairingAddresses(target)
+        ? await this.openStream(target.addresses, options)
+        : {
+            connection: target.connection,
+            stream: await target.connection.newStream(this.config.protocol, {
+              runOnLimitedConnection: true,
+              signal: options.signal,
+            }),
+          };
       stream = opened.stream;
+      notifyPairingStage(options, "stream.opened");
 
       if (!opened.connection) {
         throw new Error("Could not determine remote peer");
@@ -340,24 +375,41 @@ export function pairingService<
     })(components, config);
 }
 
+function notifyPairingStage(options: PairingOptions, stage: PairingStage) {
+  try {
+    const result = options.onStage?.(stage);
+    if (result != null) {
+      void Promise.resolve(result).catch(() => {});
+    }
+  } catch {
+    // Observation must not change the outcome of an in-flight exchange.
+  }
+}
+
 async function exchange(
   stream: Stream,
   request: PairingRequest,
-  options: AbortOptions,
+  options: PairingOptions,
 ) {
   const pairingStream = lpStream(stream, {
     maxDataLength: MAX_PAIRING_MESSAGE_LENGTH,
   });
 
-  await pairingStream.write(ccc.bytesFrom(JSON.stringify(request), "utf8"), {
-    signal: options.signal,
-  });
-  await stream.close(options);
+  const transportOptions: AbortOptions = { signal: options.signal };
+  await pairingStream.write(
+    ccc.bytesFrom(JSON.stringify(request), "utf8"),
+    transportOptions,
+  );
+  notifyPairingStage(options, "request.written");
+  await stream.close(transportOptions);
+  notifyPairingStage(options, "write.closed");
 
   const response = parsePairingResponse(
-    (await pairingStream.read(options)).subarray(),
+    (await pairingStream.read(transportOptions)).subarray(),
   );
-  await stream.closeRead(options);
+  notifyPairingStage(options, "response.read");
+  await stream.closeRead(transportOptions);
+  notifyPairingStage(options, "read.closed");
   return response;
 }
 
